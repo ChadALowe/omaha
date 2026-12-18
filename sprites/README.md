@@ -73,3 +73,12 @@ Lua scripts. The editable `.aseprite` files and the scripts are in `sprites/src/
 | `gd_grass`, `gd_dirt`, `gd_sand`, `gd_rock`, `gd_snow`, `gd_cobble` | 64x64 grayscale, tiling | Ground detail blended into the terrain colour (128 = neutral, lighter/darker shifts the ground shade). |
 | `tex_armor`, `tex_alu`, `tex_tarp` | 64x64, light neutral | Tank, aircraft and truck skins, tinted per vehicle in game. |
 | `decal_star`, `decal_cross`, `decal_raf` | 16x16, transparent | US star-and-bar, German Balkenkreuz, RAF roundel on vehicles. |
+
+### Effects (Aseprite, `sprites/src/effects.lua`)
+
+| File | Layout | Notes |
+|---|---|---|
+| `explosion.png` | 10 frames, 64x64 | Flash and shockwave, fireball with soot, smoke cap, debris and dust skirt, dissolving smoke. Ground at 3/4 height. |
+| `flash.png` | 3 frames, 32x32 | Muzzle flash. |
+| `smoke.png` | 32x32 | White/grey puff, tinted by fog colour in game. Every smoke particle uses it. |
+| `glow.png` | 8x8 | Round spark for additive fire and ember particles. |

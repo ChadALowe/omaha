@@ -213,6 +213,8 @@ for(const [k,r,b,d] of [['ally_brit','brit',true,'British ally (Brodie helmet), 
 regArt('face',makeFaces(),'18 frames 32x32');
 regArt('explosion',explosionStrip(),'10 frames 64x64');
 regArt('flash',flashStrip(),'3 frames 32x32 muzzle flash');
+regArt('smoke',smokeCanvas(),'32x32 smoke puff, white/grey, tinted by fog');
+{const c=mk(8,8),x=c.getContext('2d'),gr=x.createRadialGradient(4,4,0,4,4,4);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#000');x.fillStyle=gr;x.fillRect(0,0,8,8);regArt('glow',c,'8x8 round spark (additive)');}
 regArt('grass',grassCanvas(),'32x24 transparent');
 regArt('foam',foamCanvas(),'64x16 transparent');
 for(const k of ['concrete','wood','sandbag','metal','hull','crate','burnt','hedge','stone','roof'])regArt('tex_'+k,texPX(k),'64x64 tiling texture');
@@ -384,7 +386,7 @@ const booms=[];for(let i=0;i<14;i++){const s=new THREE.Sprite(new THREE.SpriteMa
 function spawnBoom(p,size){const b=booms.reduce((a,c)=>c.t>a.t?c:a);b.t=0;b.s.visible=true;b.s.position.copy(p);b.s.scale.set(size,size,1);}
 
 // --- particles
-const smokeTex=new THREE.CanvasTexture(smokeCanvas());smokeTex.magFilter=THREE.NearestFilter;
+const smokeTex=makeTex('smoke',false,false),glowTex=makeTex('glow',false,false);
 class PSys{constructor(max,mat,fade){this.max=max;this.p=[];this.fade=fade;const g=new THREE.BufferGeometry();this.pos=new Float32Array(max*3);this.col=new Float32Array(max*3);
     g.setAttribute('position',new THREE.BufferAttribute(this.pos,3));g.setAttribute('color',new THREE.BufferAttribute(this.col,3));this.g=g;const pts=new THREE.Points(g,mat);pts.frustumCulled=false;scene.add(pts);}
   add(x,y,z,vx,vy,vz,life,c,grav=9.8,drag=0){if(this.p.length>=this.max)this.p.shift();this.p.push({x,y,z,vx,vy,vz,life,max:life,c,grav,drag});}
@@ -399,7 +401,7 @@ class PSys{constructor(max,mat,fade){this.max=max;this.p=[];this.fade=fade;const
   clear(){this.p.length=0;}}
 const PS={
   solid:new PSys(2500,new THREE.PointsMaterial({size:0.14,vertexColors:true}),null),
-  glow:new PSys(800,new THREE.PointsMaterial({size:0.4,vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),'black'),
+  glow:new PSys(800,new THREE.PointsMaterial({size:0.4,map:glowTex,vertexColors:true,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}),'black'),
   smoke:new PSys(900,new THREE.PointsMaterial({size:3.2,vertexColors:true,map:smokeTex,transparent:true,opacity:0.6,depthWrite:false,alphaTest:0.1}),'fog'),
 };
 const MAXT=300,trPos=new Float32Array(MAXT*6),trCol=new Float32Array(MAXT*6),trGeo=new THREE.BufferGeometry();
