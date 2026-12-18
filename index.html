@@ -587,7 +587,7 @@ function damageUnit(u,dmg,src,from,head){if(u.dead)return;if(u.kind==='bmg'&&src
       if(u.kind==='bmg'&&!u.bunker.silenced){u.bunker.silenced=true;msg(`BUNKER ${'ABC'[u.bunker.i]} SILENCED`);checkWin();}}
     else if(Math.random()<0.25)spawnCrate(u.x,u.z,'med');}
   else if(u.team==='de'&&src==='player'&&!u.target){u.react=Math.min(u.react,0.3);}}
-function hurtPlayer(dmg,from){if(!P.alive)return;P.hp-=dmg;hurtFlash=Math.min(0.6,hurtFlash+0.3);shake=Math.max(shake,0.6);sfx.hurt();
+function hurtPlayer(dmg,from){if(!P.alive)return;dmg*=P.heli?0.3:1;P.hp-=dmg;hurtFlash=Math.min(0.6,hurtFlash+0.3);shake=Math.max(shake,0.6);sfx.hurt();
   const ang=Math.atan2(from.x-P.x,from.z-P.z),rel=angWrap(ang-(P.yaw+Math.PI));dmgInd.push({a:rel,t:1});P.look=rel>0.5?0:rel<-0.5?2:1;P.lookT=1.2;
   if(P.hp<=0){P.hp=0;P.alive=false;state='dead';endT=0;document.exitPointerLock?.();}}
 function explode(p,o){
@@ -1236,11 +1236,11 @@ function spawnJungle(){const F=MS.f,G=(k,x,z,o={})=>{const u=spawnUnit('de',k,x,
   for(const [x,z] of [[-10,-92],[12,-94],[0,-78]])G('rifle',x,z,{alert:false,sus:0,seed:R(0,6),baseA:R(-0.6,0.6)});
   for(const [x,z] of [[30,-122],[56,-126]])G('mg',x,z);
   for(let i=0;i<6;i++)G(germanKind(),HLZ.x+R(-26,26),HLZ.z+R(14,34));
-  for(const [x,z,t] of [[0,-60,'med'],[-8,-95,'ammo'],[22,-112,'med'],[36,-128,'nade'],[10,-100,'ammo'],[0,-50,'nade']])spawnCrate(x,z,t);
+  for(const [x,z,t] of [[0,-60,'med'],[-8,-95,'ammo'],[22,-112,'med'],[16,-122,'med'],[36,-128,'med'],[10,-100,'ammo'],[0,-50,'nade']])spawnCrate(x,z,t);
   msg('MEKONG DELTA, 11 MARCH 1968',5);}
 function dumpMarks(k){const d=MS.f.dumps[k];return d.destroyed?[]:[new V3(d.x,d.y+3,d.z)];}
 function campStage(base,k,rad){let g=[];return{base,radio:rad,announce:k>0,label:()=>`${base} ${g.filter(u=>u.dead).length}/${g.length}`+(MS.f.dumps[k].destroyed?'':' +CACHE'),
-  init:()=>{g=units.filter(u=>u.camp===k);const c=CAMPS[k];heliOrbit(MS.f.h1,c.x,c.z,38,24);},test:()=>g.every(u=>u.dead)&&MS.f.dumps[k].destroyed,
+  init:()=>{g=units.filter(u=>u.camp===k);const c=CAMPS[k];heliOrbit(MS.f.h1,c.x,c.z,44,30);},done:()=>{P.hp=Math.min(100,P.hp+25);},test:()=>g.every(u=>u.dead)&&MS.f.dumps[k].destroyed,
   mark:()=>[...g.filter(u=>!u.dead).slice(0,6).map(u=>new V3(u.x,u.y+2.7,u.z)),...dumpMarks(k)]};}
 
 // ---------------------------------------------------------------- campaign table
@@ -1348,7 +1348,7 @@ const MISSIONS=[
    brief:['Vietnam, 1968. You ride the door gun of a Bell UH-1 Iroquois.','Three jungle camps lie along the river. Clear them from the air.','Then you are set down at a fourth camp to retrieve documents.','Expect an ambush. Fight to the pickup point and board the second Huey.'],
    objs:['DOOR GUN: DESTROY THREE CAMPS FROM THE AIR','LAND, SEARCH THE HUT, SURVIVE, REACH THE HLZ'],forceGun:'m60',
    atmos:{fog:0xa4b88c,near:22,far:210,hemi:[0xd8e8c0,0x3a4a2a,2.0],sun:[0xfff0c0,2.2],sunPos:[30,80,20],zen:0x6a9ab8,cL:0xe0ecd0,cD:0x8a9a78,cover:0.35,gun:2.2},
-   aggr:0.8,acc:1,height:hgtJungle,pads:[{x:-40,z:95,w:30,d:26},{x:40,z:48,w:30,d:26},{x:-34,z:-2,w:34,d:28},{x:0,z:-84,w:40,d:22},{x:0,z:-54,w:14,d:14},{x:42,z:-138,w:16,d:16}],paint:paintJungle,craters:cratersFields,build:buildJungle,spawn:spawnJungle,start:{x:0,z:160,yaw:0},
+   aggr:1.15,acc:0.8,height:hgtJungle,pads:[{x:-40,z:95,w:30,d:26},{x:40,z:48,w:30,d:26},{x:-34,z:-2,w:34,d:28},{x:0,z:-84,w:40,d:22},{x:0,z:-54,w:14,d:14},{x:42,z:-138,w:16,d:16}],paint:paintJungle,craters:cratersFields,build:buildJungle,spawn:spawnJungle,start:{x:0,z:160,yaw:0},
    objectives(){return[];},markers(){return[];},
    star3:{text:'FINISH WITH OVER 40% HEALTH',test:()=>P.hp>40},winMsg:'WHEELS UP',
    stages:[
@@ -1361,14 +1361,14 @@ const MISSIONS=[
      radio:[['HQ','Dustoff, new tasking. Command wants documents from the camp ahead. It looks quiet.'],['PILOT','Setting down on the pad. Grab the intel and get out.']],
      done:()=>{dismount(MS.f.h1);heliLeave(MS.f.h1,0.9,0.3);radio('PILOT','I will circle at standoff. Call me when you have the package.');}},
     plantAt('SEARCH THE COMMAND HUT FOR DOCUMENTS',0,-88,7,6,{barText:'SEARCHING THE HUT...',radio:[['HQ','The intel is in the command hut. Check the desk and the map table.']],
-     done:()=>{const F=MS.f;F.amb=[...wave(4,-62,-90,12),...wave(4,62,-90,12),...wave(3,0,-132,18,{officer:true})];msg('DOCUMENTS SECURED - AMBUSH!',4);radio('PILOT','Contact on all sides! I cannot land here - head for the HLZ southeast, Bravo is on the way!');}}),
+     done:()=>{const F=MS.f;F.amb=[...wave(3,-62,-90,12),...wave(3,62,-90,12),...wave(2,0,-132,18,{officer:true})];msg('DOCUMENTS SECURED - AMBUSH!',4);radio('PILOT','Contact on all sides! I cannot land here - head for the HLZ southeast, Bravo is on the way!');}}),
     killAll('BREAK OUT OF THE AMBUSH',()=>MS.f.amb,{radio:[['HQ','You are surrounded. Fight your way out and reach the pickup point!']]}),
     goTo('FIGHT TO THE PICKUP POINT',HLZ.x,HLZ.z,40,{init:()=>{const h=newHeli(120,getH(HLZ.x,HLZ.z)+34,-60);MS.f.h2=h;heliOrbit(h,HLZ.x,HLZ.z,45,28);},
-     tick:(s,dt)=>{s.wt=(s.wt??8)-dt;if(s.wt<=0){s.wt=13;wave(3,P.x+R(-25,25),Math.min(150,P.z+55),10);}},
+     tick:(s,dt)=>{s.wt=(s.wt??8)-dt;if(s.wt<=0){s.wt=19;wave(2,P.x+R(-25,25),Math.min(150,P.z+55),10);}},
      done:()=>{heliLand(MS.f.h2,HLZ.x,HLZ.z);radio('PILOT','Bravo, Dustoff Two-Niner. I see your smoke. Coming in hot - get to the bird!');},
      radio:[['PILOT','Pickup bird is lifting off now. Marked by smoke at the HLZ. Keep moving, gunner!']]}),
     {base:'BOARD THE HUEY',label:'BOARD THE HUEY',test:()=>MS.f.h2.landed&&Math.hypot(P.x-MS.f.h2.x,P.z-MS.f.h2.z)<5,mark:()=>[new V3(MS.f.h2.x,MS.f.h2.y+4,MS.f.h2.z)],
-     tick:(s,dt)=>{s.wt=(s.wt??6)-dt;if(s.wt<=0){s.wt=14;wave(3,P.x+R(-25,25),Math.min(150,P.z+55),10);}},
+     tick:(s,dt)=>{s.wt=(s.wt??6)-dt;if(s.wt<=0){s.wt=20;wave(2,P.x+R(-25,25),Math.min(150,P.z+55),10);}},
      radio:[['PILOT','Skids are down! Get on board! MOVE MOVE!']],
      done:()=>{const h=MS.f.h2;P.heli=h;heliLeave(h,-0.9,0.3);radio('PILOT','Got you! Lifting off. Nice shooting, gunner.');}},
    ],
