@@ -971,7 +971,7 @@ function drawSub(){if(CIN.on){if(CIN.sub)smallText((CIN.who?CIN.who+': ':'')+CIN
 const toV=a=>a&&a.isVector3?a:Array.isArray(a)?new V3(a[0],a[1],a[2]):toV(a());
 function cinematic(shots,done){if(FF){if(done)done();return;}CIN={on:true,t:0,i:0,shots,done};mouseDown=false;}
 function cinEnd(){const d=CIN.done;CIN.on=false;CIN.sub='';cam.rotation.set(P.pitch,P.yaw,0);if(d)d();}
-function cinSkip(){const C=CIN;for(let i=C.i;i<C.shots.length;i++){const s=C.shots[i];if(!s.st){s.st=1;if(s.ev)s.ev();}}cinEnd();}
+function cinSkip(){const C=CIN;for(let i=C.i;i<C.shots.length;i++){const s=C.shots[i];if(!s.st){s.st=1;if(s.ev)s.ev();}}FLASH.a=0;shake=0;slowT=0;cinEnd();}
 function cinTick(dt){const C=CIN;if(!C.on)return;const sh=C.shots[C.i];if(!sh){cinEnd();return;}
   if(!sh.st){sh.st=1;if(sh.ev)sh.ev();C.sub=sh.sub||'';C.who=sh.who||'';if(sh.mood)setMood(sh.mood);}
   C.t+=dt;const k=sh.lin?clamp(C.t/sh.d,0,1):sstep(clamp(C.t/sh.d,0,1));
@@ -1288,9 +1288,9 @@ function shipFire(tx,tz,n=3,sp=5){const F=MS.f;sfx.boom(0.6);flash(0.12,'255,220
   PS.smoke.add(F.ship.position.x,6,F.ship.position.z-18,0,2,0,R(5,8),[0.3,0.3,0.3],0,0.1);barrage(tx,tz,n,sp,0.5);}
 function boatTick(h,dt){const F=MS.f;h.t+=dt;const ph=h.ph||0;
   if(h.sunk){h.y-=0.45*dt;h.roll=lerp(h.roll||0,0.5,dt);}
-  else if(F.go&&!h.arrived){h.z-=h.spd*dt;if(h.z<=h.stopZ){h.z=h.stopZ;h.arrived=true;h.g.userData.ramp.rotation.x=-1.35;nz(0.5,120,0.4);}}
+  else if(F.go&&!h.arrived){h.z-=h.spd*dt;if(h.z<=h.stopZ){h.z=h.stopZ;h.arrived=true;nz(0.5,120,0.4);}}
   if(!h.sunk){h.y=WL+0.05+Math.sin(h.t*2.1+ph)*(h.arrived?0.03:0.09);h.roll=Math.sin(h.t*1.7+ph)*(h.arrived?0.01:0.035);}
-  h.g.position.set(h.x,h.y,h.z);h.g.rotation.set(Math.sin(h.t*1.3+ph)*0.02,0,h.roll||0);
+  h.g.position.set(h.x,h.y,h.z);h.g.rotation.set(Math.sin(h.t*1.3+ph)*0.02,0,h.roll||0);{const rp=h.g.userData.ramp;rp.rotation.x=lerp(rp.rotation.x,h.arrived&&!h.sunk?-1.35:0,Math.min(1,dt*2.5));}
   if(F.go&&!h.arrived&&Math.random()<dt*14)PS.smoke.add(h.x+R(-1,1),WL+0.2,h.z+5,R(-1,1),0.5,R(1,3),R(1,2),[0.9,0.92,0.95],0,0.5);
   h.crew.forEach((u,i)=>{if(h.sunk||u.dead){return;}if(!h.arrived||u.state==='wait'&&u.waitT>50){u.x=h.x+h.off[i][0];u.z=h.z+h.off[i][1];u.y=h.y+0.2;}});}
 function addBoat(x,z,stopZ,spd,crew,ph){const F=MS.f,h={g:makeBoat(),x,y:WL+0.05,z,yaw:0,t:R(0,3),ph,gone:false,roll:0,spd,stopZ,seat:{r:0,f:0.8,y:0.2,eye:1.45},tick:boatTick,crew:[],off:[]};HL.list.push(h);HL.on=true;
@@ -1321,7 +1321,7 @@ function hourIntro(){const F=MS.f;
    {d:4,from:()=>[F.p.x-5,2.4,F.p.z+2],look:[0,10,-70],fov:72,shake:0.3,sub:'Gods, look at the beach. Look at that wire.',who:'PRIVATE',ev:()=>{shipFire(-30,20,2,6);}},
    {d:3,from:()=>[P.x,1.9,P.z],look:[0,4,-50],fov:76,sub:'When that ramp drops, you RUN.',who:'LT',mood:'battle'}],
    ()=>{F.go=true;});}
-function hourLand(){const F=MS.f;const h=F.p;if(!P.heli&&h.landed)return;h.landed=true;h.g.userData.ramp.rotation.x=-1.35;P.heli=null;P.x=h.x+R(-0.6,0.6);P.z=h.z-6;P.y=Math.max(getH(P.x,P.z),WL-0.9);P.vy=0;P.onGround=true;P.eye=1.6;F.boats.forEach(b=>{b.arrived=true;if(!b.sunk)landBoat(b);});
+function hourLand(){const F=MS.f;const h=F.p;if(!P.heli&&h.landed)return;h.landed=true;P.heli=null;P.x=h.x+R(-0.6,0.6);P.z=h.z-6;P.y=Math.max(getH(P.x,P.z),WL-0.9);P.vy=0;P.onGround=true;P.eye=1.6;F.boats.forEach(b=>{b.arrived=true;if(!b.sunk)landBoat(b);});
   F.under=true;setMood('battle');}
 function navalCin(){const F=MS.f;const b0=bunkers[0],b2=bunkers[2];
   cinematic([{d:3.5,from:[-40,8,96],look:()=>[F.ship.position.x,6,F.ship.position.z-8],fov:60,mood:'tense',sub:'USS Carmick, this is Dog Green. Fire on the bunkers, all guns!',who:'MACK',ev:()=>{sfx.boom(0.6);shipFire(b0.x,b0.z+3,1,1);}},
@@ -1362,7 +1362,7 @@ const MISSIONS=[
    brief:['Landing craft are approaching Omaha at first light.','The Navy bombardment missed the beach defences.','Cross open sand, breach the seawall and silence the bunkers.','Climb the bluff and take Vierville.'],
    objs:['LAND, CROSS THE BEACH, BREACH THE SEAWALL','SILENCE THE BUNKERS, CLIMB THE BLUFF, TAKE VIERVILLE'],
    atmos:{fog:0x8e9aa2,near:22,far:250,hemi:[0xc8d0d8,0x4a4a44,1.9],sun:[0xf0e8d8,1.5],sunPos:[30,60,70],zen:0x6a7a88,cL:0xb8b8b0,cD:0x686a68,cover:0.8,water:true,gun:2.0,dith:0.06},
-   aggr:1,acc:0.85,squad:false,vis:1,height:hgtOmaha,pads:[],paint:paintOmaha,craters:cratersOmaha,build:buildHour,spawn:spawnHour,tick:tickHour,start:{x:0,z:190,yaw:0},
+   aggr:1,acc:0.72,squad:false,vis:1,height:hgtOmaha,pads:[],paint:paintOmaha,craters:cratersOmaha,build:buildHour,spawn:spawnHour,tick:tickHour,start:{x:0,z:190,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 30 ENEMIES',test:()=>stats.kills>=30},winMsg:'THE BEACH IS TAKEN',stages:STG_HOUR,
    thumb(g,x,y,w,h){g.fillStyle='#7d8a92';g.fillRect(x,y,w,h*0.5);g.fillStyle='#a89066';g.fillRect(x,y+h*0.5,w,h*0.5);g.fillStyle='#3a4048';g.fillRect(x+w*0.1,y+h*0.1,22,5);g.fillStyle='#555';g.fillRect(x+w*0.2,y+h*0.45,26,6);}},
   {id:'point',short:'THE POINT',name:'THE POINT',loc:'POINTE DU HOC - 6 JUNE 1944, 07:10',soon:true,pal:['#6a747c', '#6a6050', '#333'],par:600,brief:[],objs:[]},
