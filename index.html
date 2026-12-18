@@ -872,7 +872,7 @@ function drawCustomGun(){const id=inst().id,w=GUNS[id],a=P.ads;const hip=ART['gu
   let low=0;if(P.reloadT>0)low=Math.sin((1-P.reloadT/P.reloadTot)*Math.PI)*70;if(P.swapT>0)low=Math.max(low,P.swapT/0.4*90);
   const bx=Math.cos(P.bob)*4*(1-a),by=Math.abs(Math.sin(P.bob))*4*(1-a)+P.kick*8+low;
   if(a>0.5&&ads?.custom)U.drawImage(ads.img,0,by*0.5,RW,RH);else U.drawImage(hip.img,bx,by,RW,RH);}
-function drawScope(){const w=def();if(!w.scope||P.ads<0.85)return;const cx=RW/2,cy=(RH-HUDH)/2+8,r=104;
+function drawScope(){const w=def();if(!w.scope||P.ads<0.85)return;const cx=RW/2,cy=RH/2,r=100;
   U.fillStyle='#050505';U.beginPath();U.rect(0,0,RW,RH);U.arc(cx,cy,r,0,Math.PI*2,true);U.fill('evenodd');
   U.strokeStyle='#0a0a0a';U.lineWidth=6;U.beginPath();U.arc(cx,cy,r-2,0,Math.PI*2);U.stroke();
   U.fillStyle='#0c0c0c';U.fillRect(cx-r,cy,r-6,1);U.fillRect(cx+6,cy,r-6,1);U.fillRect(cx,cy+6,1,r-6);U.fillRect(cx-1,cy+20,3,r-20);U.fillRect(cx-r,cy-1,r-40,3);U.fillRect(cx+40,cy-1,r-40,3);
@@ -2133,7 +2133,7 @@ function frame(now){const raw=Math.min(0.05,(now-last)/1000);last=now;mobileTick
   ambient(dt);poseGun(dt);render();drawUI();requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 window.__game={house,spawnUnit,getH,get CIN(){return CIN},cinematic,after,collapse,makeBridge,flash,setMood,MUS,get CK(){return CK},get TL(){return TL},get SG(){return SG},lab,destroyTarget,traceWorld,P,get units(){return units},bunkers,cam,playerShoot,stats:()=>stats,explode,V3,update,poseGun,render,drawUI,GUNS,ICONS,get drops(){return drops},
-  get mobileTick(){return mobileTick},get state(){return state},set state(v){state=v},deploy,MISSIONS,selectMission,previewMission,get MS(){return MS},targets,get emitters(){return emitters},SAVE,get endInfo(){return endInfo},checkWin,views,gunRT,gunScene,gunCam,renderer,setSel:i=>loadSel=i,onKey,ART,postMat};
+  GUNS,get mobileTick(){return mobileTick},get state(){return state},set state(v){state=v},deploy,MISSIONS,selectMission,previewMission,get MS(){return MS},targets,get emitters(){return emitters},SAVE,get endInfo(){return endInfo},checkWin,views,gunRT,gunScene,gunCam,renderer,setSel:i=>loadSel=i,onKey,ART,postMat};
 </script>
 </body>
 </html>
