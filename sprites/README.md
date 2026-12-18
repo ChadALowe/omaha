@@ -55,3 +55,13 @@ can trace over them.
 Transparency: pixels are either fully see-through or solid (alpha cut at 50%), so don't use soft edges.
 
 Reload the page after exporting. The title screen lists which custom sprites it found.
+
+## Hand-drawn in Aseprite (included)
+
+`german*.png`, `ally*.png` and `tex_stone/roof/sandbag/concrete/wood/metal/hull.png` were painted in Aseprite by
+Lua scripts. The editable `.aseprite` files and the scripts are in `sprites/src/`. To regenerate or tweak:
+
+    aseprite -b --script sprites/src/soldier.lua
+    aseprite -b --script sprites/src/textures.lua
+
+(The scripts have an `OUT` path at the top; change it to your folder.) Delete any PNG to fall back to the built-in art.
