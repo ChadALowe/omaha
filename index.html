@@ -525,7 +525,7 @@ function traceWorld(o,d,maxT){let best={t:maxT,type:'none'};
   if(d.y<0){const tw=(WL-o.y)/d.y;if(tw>0&&tw<best.t&&getH(o.x+d.x*tw,o.z+d.z*tw)<WL)best={t:tw,type:'water'};}
   best.point=o.clone().addScaledVector(d,best.t);return best;}
 function los(a,b){const d=b.clone().sub(a),L=d.length();d.divideScalar(L);return traceWorld(a,d,L-0.3).type==='none';}
-function rayCyl(o,d,u,maxT){const h=1.85,r=0.34,ox=o.x-u.x,oz=o.z-u.z,A=d.x*d.x+d.z*d.z;if(A<1e-9)return null;
+function rayCyl(o,d,u,maxT){const h=1.85,r=0.4,ox=o.x-u.x,oz=o.z-u.z,A=d.x*d.x+d.z*d.z;if(A<1e-9)return null;
   const B=2*(ox*d.x+oz*d.z),C=ox*ox+oz*oz-r*r,disc=B*B-4*A*C;if(disc<0)return null;const sq=Math.sqrt(disc);
   for(const t of [(-B-sq)/(2*A),(-B+sq)/(2*A)]){if(t<0||t>maxT)continue;const y=o.y+d.y*t-(u.y-0.8*(u.duck||0));if(y>=0&&y<=h)return{t,head:y>h-0.32};}return null;}
 
@@ -587,7 +587,7 @@ function brass(w){if(w.rocket)return;const r=new V3(Math.cos(P.yaw),0,-Math.sin(
 function vol(p){return clamp(1-Math.hypot(p.x-P.x,p.z-P.z)/260,0.03,1);}
 function gunMuzzleWorld(){const v=views[inst().id],d=GUNS[inst().id];const p=new V3(...d.muzzle);v.g.localToWorld(p);return cam.localToWorld(p);}
 function playerShoot(){
-  const w=def();const base=new V3();cam.getWorldDirection(base);
+  const w=def();cam.rotation.set(P.pitch,P.yaw,0);cam.updateMatrixWorld(true);const base=new V3();cam.getWorldDirection(base);
   const right=new V3().crossVectors(base,new V3(0,1,0)).normalize(),up=new V3().crossVectors(right,base);
   const sp=lerp(w.spread,w.ads,P.ads)+P.bloom+(P.spdNow>1?0.012:0)*(1-P.ads*0.5);const o=cam.position.clone();
   let muzzle;try{muzzle=gunMuzzleWorld();}catch(e){muzzle=o.clone();}
