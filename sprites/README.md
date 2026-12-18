@@ -3,22 +3,51 @@
 Every graphic in the game is generated in code. If you put a PNG with a matching name in this
 folder, the game uses yours instead. Missing files are fine: the built-in art is used for those.
 
-**Get the templates:** run `play.bat`, then press **T** on the title screen. The browser downloads
-every built-in graphic as a PNG. Open them in Aseprite, paint over them, and export to this folder
-with the same name (File > Export Sprite Sheet, layout **Horizontal strip**, no padding, or
-just File > Save As .png for single images).
+**Get the templates:** run `play.bat`, then press **T** on the title or loadout screen. The browser
+downloads every built-in graphic as a PNG (allow multiple downloads if asked). Open them in Aseprite,
+paint over them, and export to this folder with the same name (File > Export Sprite Sheet, layout
+**Horizontal strip**, no padding, or just File > Save As .png for single images).
 
 You can paint at a bigger size (2x, 3x...) as long as the layout and proportions stay the same.
 
+The whole screen goes through a 48-colour WW2 palette with ordered dithering (press **V** in game
+to toggle it), so your colours are snapped to that palette. Painting with it in Aseprite gives
+the most predictable result: the hex list is `PALETTE` in `index.html`.
+
+## Characters and effects
+
 | File | Layout | Notes |
 |---|---|---|
-| `german.png` | 8 frames, 56x56 each, horizontal strip | idle, walk A, walk B, aim, fire, pain, dying, dead. Facing the player (Doom style). Feet on the bottom row. |
-| `ally.png` | 8 frames, 56x56 each | Same order as `german.png`, but seen from behind (the GIs run away from you up the beach). |
-| `face.png` | 18 frames, 32x32 each | HUD face. 6 health levels (100%, 80, 60, 40, 20, dead) x 3 looks (left, center, right). A 6-frame strip also works (no looking around). |
-| `garand.png`, `thompson.png` | 220x150 | First-person gun from the hip. Keep the muzzle tip near pixel (42,22): the muzzle flash is drawn there. |
-| `garand_ads.png`, `thompson_ads.png` | 480x270 | Aiming down the sights. Full screen; the top of the front sight must be at the center (240,135). |
-| `tex_concrete.png`, `tex_wood.png`, `tex_sandbag.png`, `tex_metal.png`, `tex_hull.png`, `tex_crate.png`, `tex_burnt.png` | 64x64 | Tiling textures (bunkers, seawall, sandbags, hedgehogs, boats, crates, wrecks). |
-| `tex_wire.png` | 64x32, transparent | Barbed wire. |
+| `german.png` | 8 frames, 64x64 each, horizontal strip | idle, walk A, walk B, aim, fire, pain, dying, dead. Facing the player (Doom style). Feet on the bottom row. |
+| `ally.png` | 8 frames, 64x64 each | Same order, seen from behind. |
+| `face.png` | 18 frames, 32x32 each | HUD face. 6 health levels (100%, 80, 60, 40, 20, dead) x 3 looks (left, center, right). A 6-frame strip also works. |
+| `explosion.png` | 10 frames, 64x64 | Explosion animation, ground at about 1/4 height. |
+| `flash.png` | 3 frames, 32x32 | Muzzle flash variants on your gun. |
+| `grass.png` | 32x24, transparent | Grass tuft on the bluff. |
+| `foam.png` | 64x16, transparent | Surf line along the shore (tiles horizontally). |
+
+## Textures
+
+| File | Size | Used for |
+|---|---|---|
+| `tex_concrete`, `tex_wood`, `tex_sandbag`, `tex_metal`, `tex_hull`, `tex_crate`, `tex_burnt` | 64x64 tiling | Bunkers, seawall, sandbags, hedgehogs, boats, crates, wrecks. |
+| `tex_wire` | 64x32, transparent | Barbed wire. |
+| `tex_gunwood`, `tex_gunwood_dark`, `tex_gunmetal`, `tex_parkerized`, `tex_bakelite`, `tex_olive`, `tex_brass` | 16x16 tiling | Materials of the 3D first-person guns (US wood, German wood, blued steel, parkerized steel, MP40 grip, bazooka tube, MG belt/clip). |
+| `tex_skin`, `tex_sleeve` | 16x16 tiling | Your hands and sleeves. |
+
+## Guns (optional 2D replacements)
+
+The guns are low-poly 3D models, rendered at low resolution so they look pixelated. You can replace
+any of them with a hand-drawn Doom-style sprite instead:
+
+| File | Size | Notes |
+|---|---|---|
+| `gun_<id>.png` | 480x270, transparent | Full-screen hip view. If present, the 3D model for that gun is hidden. |
+| `gun_<id>_ads.png` | 480x270, transparent | Aim-down-sights view. Put the sight on the screen centre (240,135). |
+
+Gun ids: `garand`, `carbine`, `thompson`, `m3`, `bar`, `springfield`, `trench`, `bazooka`, `colt`,
+`kar98k`, `mp40`, `stg44`, `mg42`. Templates for these are renders of the 3D models, so you
+can trace over them.
 
 Transparency: pixels are either fully see-through or solid (alpha cut at 50%), so don't use soft edges.
 
