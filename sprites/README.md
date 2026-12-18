@@ -20,6 +20,8 @@ the most predictable result: the hex list is `PALETTE` in `index.html`.
 |---|---|---|
 | `german.png` | 8 frames, 64x64 each, horizontal strip | idle, walk A, walk B, aim, fire, pain, dying, dead. Facing the player (Doom style). Feet on the bottom row. |
 | `ally.png` | 8 frames, 64x64 each | Same order, seen from behind. |
+| `ally_brit.png`, `ally_fr.png`, `ally_su.png`, `ally_usw.png` | same as `ally.png` | British (Ski Site, Arnhem), French Resistance (Paris), Soviet (Torgau), US winter (Bastogne, Gotterdammerung). |
+| `german_w.png`, `german_ss.png` | same as `german.png` | German winter troops (Bastogne, Gotterdammerung) and SS camouflage troops (Arnhem, Torgau). |
 | `face.png` | 18 frames, 32x32 each | HUD face. 6 health levels (100%, 80, 60, 40, 20, dead) x 3 looks (left, center, right). A 6-frame strip also works. |
 | `explosion.png` | 10 frames, 64x64 | Explosion animation, ground at about 1/4 height. |
 | `flash.png` | 3 frames, 32x32 | Muzzle flash variants on your gun. |
