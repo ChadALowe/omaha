@@ -1607,6 +1607,133 @@ const STG_PARIS=[
   {base:'LIBERATION',label:'LIBERATION',init:()=>parisEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
 ];
 
+// ---------------------------------------------------------------- ACT III shared
+const SNOW=ramp([226,232,240]),DUSK={fog:0x3a3248,near:14,far:170,hemi:[0x9a90b8,0x2a2830,1.6],sun:[0xd89070,1.0],sunPos:[-60,14,-80],zen:0x20202c,cL:0x5a4a60,cD:0x1a1a26,cover:0.6,water:true,gun:1.7,dith:0.06};
+function towerTarget(x,z,h,label,y,hp=140){y=y??getH(x,z);const t={x,y,z,hp,destroyed:false,cs:[],ms:[],label};
+  const b=addBox(3,h,3,x,y,z,MAT.concrete,{kind:'concrete',sc:1});b.c.tgt=t;t.cs.push(b.c);const top=addBox(4.2,1.4,4.2,x,y+h,z,MAT.dark,{kind:'concrete',sc:1});top.c.tgt=t;t.cs.push(top.c);t.ms.push(top.m);targets.push(t);t.h=h;return t;}
+function snowTick(dt,rate=30){for(let i=0;i<rate*dt*20;i++)PS.smoke.add(P.x+R(-26,26),P.y+R(3,14),P.z+R(-26,26),R(-0.6,0.6),-3,R(-0.6,0.6),0.3,[1,1,1],0,1.4);}
+function treeBurst(F,dt,every,dmg=24){F.bt=(F.bt??3)-dt;if(F.bt<=0){F.bt=R(every*0.7,every*1.3);const x=P.x+R(-9,9),z=P.z+R(-9,9);sfx.whistle(0.7);after(1.1,()=>{const p=new V3(x,P.y+8,z);spawnBoom(p,9);sfx.boom(0.6);shake=Math.max(shake,0.9);flash(0.12,'255,230,190');explode(p,{r:7,dmg,src:'boom'});for(let i=0;i<6;i++)PS.smoke.add(x+R(-3,3),P.y+R(5,9),z+R(-3,3),R(-1,1),R(-2,-0.5),R(-1,1),R(0.4,0.9),[0.4,0.28,0.16],0,1.2);});}}
+// ---------------------------------------------------------------- ACT III-9. WATER WALL
+function hgtWater(x,z){const ax=Math.abs(x),n=(vnoise(x*0.05,z*0.05)-0.5)*3;const res=-3+sstep(clamp((ax-40)/22,0,1))*18+n*sstep(clamp((ax-38)/10,0,1));const dn=-9+sstep(clamp((ax-14)/26,0,1))*22+n*0.5;return lerp(res,dn,sstep(clamp((-97-z)/6,0,1)));}
+function paintWater(wx,wz,h,p,n,b){let r,k;if(h<WL){r=HP.mud;k=0.3+p*0.3;}else if(h>8){r=RP.rock;k=0.3+p*0.4;}else{r=p>0.5?HP.dgr:HP.grass;k=0.28+p*0.3;}TP.r=r;TP.k=k;}
+function buildWater(){const F=MS.f;F.fin=false;F.dropped=false;F.go=false;
+  capStart();for(let i=0;i<10;i++)addBox(10,16,6,-45+i*10,-10,-100,MAT.concrete,{kind:'concrete'});addBox(100,1.4,0.8,0,6,-97.4,MAT.stone,{kind:'concrete'});F.dam={x:0,z:-100,y:-10,w:100,d:6,h:16,parts:capEnd()};
+  F.towers=[towerTarget(-44,-100,10,'FLAK TOWER',6),towerTarget(44,-100,10,'FLAK TOWER',6)];F.tt=0;
+  for(const x of [-30,0,30]){addBox(3,5,3,x,6,-100,MAT.dark,{kind:'concrete'});}
+  for(const x of [-60,-70,60,72])for(let z=-80;z<20;z+=24)tree(x+R(-4,4),z+R(-6,6));
+  const B={x:0,y:WL+18,z:190,yaw:0,g:makeBomber(1),seat:{r:0,f:8.6,y:0.55,eye:1.2},t:0,gone:false,tick:(h,dt)=>{h.t+=dt;if(F.go&&!F.dropped){h.z-=14*dt;if(h.z<-78&&!F.missed){F.missed=true;radio('PILOT','Too late! Going around!');after(1.5,()=>{h.z=170;F.missed=false;});}}else if(F.dropped&&h.z>-150){h.z-=14*dt;}
+      h.y=WL+18+Math.sin(h.t*1.3)*0.3;h.g.position.set(h.x,h.y,h.z);h.g.rotation.z=Math.sin(h.t*0.7)*0.03;}};B.g.position.set(0,WL+18,190);HL.list.push(B);HL.on=true;F.b=B;P.heli=B;
+  F.l2=[addLight(-30,6,60,0xffffe0,40,80),addLight(30,6,60,0xffffe0,40,80)];F.wing=[];for(const [dx,dz] of [[-24,8],[24,10]]){const q=makeBomber(1);q.position.set(dx,WL+18,190+dz);F.wing.push(q);}}
+function tickWater(dt){const F=MS.f,B=F.b;if(F.wing)F.wing.forEach((q,i)=>{q.position.set(B.x+(i?24:-24),B.y+Math.sin(B.t+i*2)*0.5,B.z+(i?10:8));});
+  F.l2[0].position.set(B.x-10,B.y-14,B.z-25);F.l2[1].position.set(B.x+10,B.y-14,B.z-25);
+  if(F.go&&!F.dropped)for(const t of F.towers){if(t.destroyed)continue;if(Math.hypot(t.x-B.x,t.z-B.z)<130){F.tt-=dt;if(F.tt<=0){F.tt=0.11;addTracer(new V3(t.x,t.y+t.h+1,t.z),new V3(P.x+R(-4,4),P.y+R(-3,3),P.z+R(-4,4)),[1,0.7,0.3],130);if(Math.random()<0.08){hurtPlayer(4,{x:t.x,y:t.y,z:t.z});}}}}}
+function spawnWater(){msg('DERWENT RESERVOIR, 16 MAY 1943, 00:20 - OPERATION CHASTISE',5);}
+function waterIntro(){const F=MS.f;cinematic([{d:6,from:[-40,4,210],to:[-10,3,150],look:()=>[F.b.x,F.b.y,F.b.z],fov:64,mood:'calm',sub:'Sixty feet over the water. Dead calm. Lights on.',who:'GIBSON'},
+   {d:3.5,from:()=>[P.x,P.y+1,P.z],look:[0,6,-100],fov:70,mood:'tense',sub:'Flak towers either side. Take them out on the approach!',who:'GIBSON',ev:()=>{F.go=true;}}],()=>{F.go=true;});}
+function waterBounce(){const F=MS.f;let tm=0;const bomb=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,1.6,8),new THREE.MeshLambertMaterial({color:0x303430}));bomb.rotation.z=Math.PI/2;bomb.position.set(P.x,P.y-1,P.z);LG.add(bomb);const z0=P.z;
+  cinematic([{d:3.5,from:[8,WL+4,z0+14],look:()=>[bomb.position.x,bomb.position.y,bomb.position.z],fov:60,mood:'tense',sub:'Bomb gone! Skipping...',who:'BOMBARDIER',ev:()=>{addEnt(dt=>{tm+=dt;const k=tm*14;bomb.position.z=z0-k*1.0;bomb.position.y=WL+0.8+Math.abs(Math.sin(tm*5))*(3.2-tm*0.7);if(Math.abs(Math.sin(tm*5))<0.08||tm<0.1)PS.smoke.add(bomb.position.x,WL,bomb.position.z,0,2,0,3,[0.9,0.95,1],0,0.6);return bomb.position.z<-96||tm>6;});}},
+   {d:2.4,from:[10,WL+6,-70],look:[0,-2,-98],fov:58,ev:()=>{LG.remove(bomb);spawnBoom(new V3(0,-4,-98),16);sfx.boom(1);flash(0.5,'200,230,255');for(let i=0;i<6;i++)PS.smoke.add(R(-6,6),-3,-97,R(-2,2),R(8,14),R(-2,2),R(5,8),[0.9,0.95,1],0,1);}},
+   {d:7,from:[22,10,-60],to:[40,12,-70],look:[0,-4,-104],fov:62,shake:0.8,mood:'triumph',sub:'It is breaching! The wall is going!',who:'GIBSON',ev:()=>{collapse(F.dam,{dir:[0,-1],seq:0.05});const fl=new THREE.Mesh(new THREE.BoxGeometry(80,2,1),new THREE.MeshBasicMaterial({color:0x7a9ab8,transparent:true,opacity:0.8}));fl.position.set(0,-6,-103);LG.add(fl);let len=1;addEnt(dt=>{len+=30*dt;fl.scale.z=len;fl.position.z=-100-len/2;fl.scale.x=1+len*0.004;PS.smoke.add(R(-30,30),-4,-100-len,0,3,-4,R(4,7),[0.9,0.95,1],0,0.8);return len>170;});for(let i=0;i<10;i++)after(i*0.35,()=>{sfx.boom(0.6);dust(R(-40,40),-2,-100,3,10);});}}],()=>{F.fin=true;});}
+const STG_WATER=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>waterIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{MS.f.go=true;}},
+  {base:'SILENCE THE FLAK TOWERS',label:()=>`SILENCE THE FLAK TOWERS ${MS.f.towers.filter(t=>t.destroyed).length}/2`,cp:false,announce:true,radio:[['GIBSON','Guns on the towers! Short bursts, steady!']],init:()=>{MS.f.go=true;},test:()=>MS.f.towers.every(t=>t.destroyed),mark:()=>MS.f.towers.filter(t=>!t.destroyed).map(t=>new V3(t.x,t.y+t.h+3,t.z)),skip:()=>MS.f.towers.forEach(t=>destroyTarget(t))},
+  {base:'DROP THE BOMB',label:'DROP THE BOMB - FIRE AT THE MARKERS',cp:false,radio:[['BOMBARDIER','Range closing. Spotlights converging... Wait for it.']],
+   tick:()=>{const F=MS.f,z=F.b.z;SG.bar=null;if(z<-30&&z>-66&&(mouseDown||FF)){F.dropped=true;}if(z<-78&&!F.dropped)F.missed=F.missed;},test:()=>MS.f.dropped,mark:()=>[new V3(0,WL+16,-56)],skip:()=>{MS.f.dropped=true;},done:()=>waterBounce()},
+  {base:'THE DAM BREAKS',label:'THE DAM BREAKS',cp:false,test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT III-10. ARNHEM
+function hgtArnhem(x,z){let h=0.6+(vnoise(x*0.04,z*0.04)-0.5)*0.9;if(z<-140)h=lerp(h,-3,sstep(clamp((-140-z)/8,0,1)));const ax=Math.abs(x);if(ax>82)h+=Math.pow(ax-82,1.3)*0.8;return h;}
+function paintArnhem(wx,wz,h,p,n,b){const q=vnoise(wx*0.07,wz*0.07);let r=q>0.5?HP.grass2:HP.grass,k=0.3+p*0.3;if(h<WL+0.3){r=HP.mud;k=0.3+p*0.2;}else if(Math.abs(wx)<4&&wz<110){r=PAR.c;k=0.35+p*0.25;}TP.r=r;TP.k=k;}
+function buildArnhem(){const F=MS.f;
+  F.hotel=house(0,-40,18,12,{h:6});F.hs=[];for(const [x,z,w,d] of [[-34,-20,10,8],[34,-22,10,8],[-36,-56,9,8],[32,-58,10,8],[-14,-78,9,8],[16,-80,9,8],[-50,-42,8,8],[52,-40,8,8],[0,-100,12,8]])F.hs.push(house(x,z,w,d,{h:4.5}));
+  for(let t=0,n=0;t<600&&n<46;t++){const x=R(-84,84),z=R(-130,100);if(Math.hypot(x,z+40)<18)continue;tree(x,z);n++;}
+  for(const [x,z] of [[-20,-4],[20,-6],[0,-14],[-26,-70],[28,-72],[0,-62]]){addBox(8,1.2,1.0,x,getH(x,z),z,MAT.sandbag,{kind:'sandbag',sc:1});}
+  F.tiger=tankTarget(0,-130,'TIGER I',0x4a4e48,420);F.tiger.ms[0].visible=false;F.tcol=F.tiger.cs[0];F.tcol.off=true;fireBarrel(-10,-30,false);fireBarrel(12,-50,false);F.gl=[];}
+function spawnArnhem(){for(const [x,z] of [[-20,100],[10,96],[30,90],[-36,82],[0,76],[22,70],[-12,66],[40,64]])gSpawn(germanKind(),x,z);gSpawn('mg',-30,70);
+  for(let i=0;i<6;i++)spawnUnit('us','ally',R(-8,8),R(128,140),{state:'hold'});
+  for(const [x,z,t] of [[0,120,'ammo'],[0,60,'med'],[0,10,'nade'],[-10,-20,'ammo'],[10,-30,'med'],[0,-50,'nade']])spawnCrate(x,z,t);
+  msg('OOSTERBEEK, 18 SEPTEMBER 1944, 14:30 - MARKET GARDEN',5);}
+function arnhemIntro(){const F=MS.f;cinematic([{d:7,from:[-30,3,150],to:[0,2,128],look:[0,50,40],fov:64,mood:'calm',sub:'Operation Market Garden. Hold the bridge for two days. XXX Corps will relieve us.',who:'COL',ev:()=>{armada(6,160,-40,8,4,0);}}],()=>{});}
+function tigerCin(){const F=MS.f;F.tiger.ms[0].visible=true;F.tcol.off=false;const h=F.hs[8];
+  cinematic([{d:3.5,from:()=>[P.x,P.y+2,P.z+8],look:[0,2,-120],fov:58,mood:'tense',sub:'Tiger! Tiger coming up the road!',who:'SGT',ev:()=>{sfx.boom(0.6);}},
+   {d:5,from:[26,8,-70],to:[16,7,-78],look:()=>[h.x,h.y+2,h.z],fov:56,shake:0.4,ev:()=>{after(1.2,()=>{spawnBoom(new V3(0,3,-100),12);sfx.boom(1);collapse(h,{dir:[0,1],seq:0.03});});}}],()=>{setMood('battle');});}
+function supplyCin(){const F=MS.f;cinematic([{d:7,from:()=>[P.x,P.y+1.8,P.z],look:[0,50,60],fov:70,mood:'tense',sub:'RAF Dakotas! Supply drop! ...most of it is landing in German hands.',who:'COL',
+    ev:()=>{armada(4,140,-60,7,3,0);for(let i=0;i<5;i++)after(2+i*0.8,()=>chute(R(-14,14),60,R(-60,-20),(x,z)=>{spawnCrate(x,z,['ammo','med','nade'][i%3]);}));}}],()=>{});}
+function arnhemEnd(){const F=MS.f;cinematic([{d:6,from:()=>[P.x,P.y+2,P.z+5],look:[0,5,-150],fov:62,mood:'tense',sub:'Ten thousand men dropped. Two thousand, one hundred and sixty-three came back.',who:'NARRATOR'},{d:4,from:()=>[P.x,P.y+2.2,P.z],look:[0,20,-60],fov:66,sub:'A bridge too far.',who:'NARRATOR',mood:'calm'}],()=>{F.fin=true;});}
+function tickArnhem(dt){const F=MS.f;if(F.tigerFire&&!F.tiger.destroyed){F.tf=(F.tf??4)-dt;if(F.tf<=0){F.tf=R(4,6);sfx.whistle(0.8);barrage(P.x+R(-10,10),P.z+R(-6,2),1,3);}}}
+const STG_ARNHEM=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>arnhemIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  killAll('SECURE THE LANDING ZONE',killZone(60,130),{announce:true,radio:[['SGT','Germans on the drop zone! Gather up and clear it!']]}),
+  goTo('MOVE TO THE HOTEL',0,-22,12,{radio:[['COL','The Hartenstein Hotel is our HQ. Fall back to it.']]}),
+  holdZone('DEFEND THE PERIMETER',0,-34,26,26,{every:9,firstWave:3,barText:'HOLDING THE PERIMETER',wave:()=>{wave(4,-70,-30,6);wave(4,70,-30,6);},radio:[['SGT','Germans closing from both sides! Hold the line!']],init:()=>{setMood('battle');}}),
+  {base:'KNOCK OUT THE TIGER',label:'KNOCK OUT THE TIGER',cp:false,init:()=>{tigerCin();MS.f.tigerFire=true;},tick:()=>{},test:()=>MS.f.tiger.destroyed,mark:()=>MS.f.tiger.destroyed?[]:[new V3(0,4,-128)],skip:()=>destroyTarget(MS.f.tiger),radio:[['SGT','Get a grenade or the bazooka onto its flank. Not the front!']],done:()=>{MS.f.tigerFire=false;}},
+  {base:'COLLECT THE SUPPLIES',label:'COLLECT THE SUPPLIES',cp:false,init:()=>supplyCin(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  holdZone('HOLD UNTIL NIGHTFALL',0,-34,26,30,{every:8,firstWave:3,barText:'HOLDING UNTIL NIGHTFALL',wave:()=>{wave(5,-70,-30,6);wave(5,70,-30,6);},radio:[['COL','XXX Corps is stuck south of the river. We hold alone.']],init:()=>{setMood('battle');},done:()=>{applyAtmos(DUSK);radio('COL','Orders from Browning: withdraw across the Rhine tonight.');}}),
+  goTo('EVACUATE TO THE RIVER',0,-146,12,{radio:[['COL','Boats on the river bank. Go! Go!']]}),
+  {base:'THE LONG WAY HOME',label:'THE LONG WAY HOME',init:()=>arnhemEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT III-11. DARK FOREST
+function hgtForest(x,z){let h=1+(vnoise(x*0.04,z*0.04)-0.5)*4+(vnoise(x*0.13,z*0.13)-0.5)*0.8;const ax=Math.abs(x);if(ax>78)h+=Math.pow(ax-78,1.3)*0.9;return h;}
+function paintForest(wx,wz,h,p,n,b){const q=vnoise(wx*0.09,wz*0.09);let r=q>0.55?HP.mud:q<0.3?HP.dgr:HP.dgr;let k=0.22+p*0.3;if(Math.abs(wx)<3.5){r=HP.mud;k=0.3+p*0.3;}TP.r=r;TP.k=k;}
+function buildForest(){const F=MS.f;
+  for(let t=0,n=0;t<5000&&n<340;t++){const x=R(-84,84),z=R(-150,170);if(Math.abs(x)<3&&Math.abs(z)<200)continue;tree(x,z);n++;}
+  F.obs=towerTarget(-30,-30,8,'OBSERVATION TOWER');F.pill=[-40,0,40].map(x=>{const t=gunPit(x,-100);t.label='PILLBOX';return t;});
+  for(const x of [-40,0,40]){nest(x,-92,true);}
+  nest(-20,10,true);nest(22,-10,false);fireBarrel(-8,80,false);fireBarrel(10,30,false);}
+function spawnForest(){for(const [x,z] of [[-14,100],[10,92],[-26,84],[18,76],[-4,60],[26,56],[-30,50],[8,44]])gSpawn(germanKind(),x,z);gSpawn('mg',-20,10);
+  for(const [x,z] of [[-24,-26],[-36,-34],[-20,-38],[-40,-24]])gSpawn(germanKind(),x,z);
+  for(const [x,z] of [[-42,-88],[-30,-96],[0,-86],[10,-98],[40,-86],[30,-96],[-6,-104],[44,-102]])gSpawn(germanKind(),x,z);gSpawn('mg',-40,-92);gSpawn('mg',40,-92);
+  for(let i=0;i<5;i++)spawnUnit('us','ally',R(-4,4),R(150,158),{state:'hold'});
+  for(const [x,z,t] of [[0,130,'ammo'],[4,100,'med'],[-6,70,'nade'],[0,30,'ammo'],[6,0,'med'],[-4,-30,'nade'],[0,-60,'med'],[6,-80,'ammo']])spawnCrate(x,z,t);
+  msg('HURTGEN FOREST, 16 NOVEMBER 1944, 08:00',5);}
+function tickForest(dt){const F=MS.f;if(F.bursts)treeBurst(F,dt,F.burstEvery||6);}
+function forestIntro(){cinematic([{d:5.5,from:[-8,3,170],to:[4,2.4,150],look:[0,4,60],fov:64,mood:'calm',sub:'The Hurtgen. Tree bursts, mines, mud. Lose a man every twelve yards.',who:'SGT'}],()=>{});}
+function forestEnd(){const F=MS.f;cinematic([{d:5,from:()=>[P.x,P.y+2,P.z+4],look:[0,8,-130],fov:66,mood:'triumph',sub:'The pillboxes are down. The road to the Roer is open. At a terrible price.',who:'COL'},{d:3,from:()=>[P.x,P.y+2.2,P.z],look:[0,25,-50],fov:62,mood:'calm'}],()=>{F.fin=true;});}
+const STG_FOREST=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>forestIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  goTo('ENTER THE FOREST',0,100,12,{announce:true,radio:[['SGT','Stay on the trail. The woods are mined and the Germans know where we are.']]}),
+  killAll('BREAK THE AMBUSH',killZone(40,130),{radio:[['SGT','Contact! Left flank, behind the stumps!']]}),
+  holdZone('SURVIVE THE TREE BURSTS',0,36,20,20,{every:100,firstWave:200,barText:'UNDER ARTILLERY',radio:[['SGT','Tree bursts! Keep moving between the trunks - do not stand still!']],init:()=>{MS.f.bursts=true;MS.f.burstEvery=4;setMood('battle');},done:()=>{MS.f.burstEvery=8;}}),
+  destroyT('DESTROY THE OBSERVATION TOWER',()=>[MS.f.obs],{radio:[['SGT','Their spotter is calling those shells. Take out the tower!']],done:()=>{MS.f.bursts=false;radio('SGT','Shelling is easing. Now the pillboxes.');}}),
+  goTo('ADVANCE TO THE PILLBOXES',0,-66,12,{radio:[['COL','Three pillboxes block the road. Grenades through the slits!']]}),
+  destroyT('DESTROY THE PILLBOXES',()=>MS.f.pill,{radio:[['SGT','Flank them. Never take the front!']]}),
+  holdZone('HOLD THE PILLBOXES',0,-86,22,20,{every:9,firstWave:3,barText:'HOLDING THE LINE',wave:()=>{wave(4,-70,-88,6);wave(4,70,-88,6);},radio:[['COL','Counterattack on the pillboxes! Hold them!']],init:()=>{setMood('battle');}}),
+  {base:'THE ROAD OPENS',label:'THE ROAD OPENS',init:()=>forestEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT III-12. BASTOGNE
+function hgtBast(x,z){let h=1+(vnoise(x*0.03,z*0.03)-0.5)*2.6+(vnoise(x*0.1,z*0.1)-0.5)*0.4;const ax=Math.abs(x);if(ax>80)h+=Math.pow(ax-80,1.3)*0.9;return h;}
+function paintBast(wx,wz,h,p,n,b){const q=vnoise(wx*0.08,wz*0.08);TP.r=(q>0.72||(Math.abs(wx)<3&&p>0.6))?HP.dgr:SNOW;TP.k=0.5+p*0.3+(n-0.5)*0.1;}
+function buildBast(){const F=MS.f;
+  for(let t=0,n=0;t<1500&&n<110;t++){const x=R(-84,84),z=R(-140,150);if(Math.hypot(x,z-10)<48)continue;tree(x,z);n++;}
+  for(const [x,z,w,d] of [[-18,-14,9,8],[16,-18,10,8],[0,-34,11,8],[-30,-40,8,7],[28,-44,8,8]])house(x,z,w,d,{h:4.2});
+  for(let i=0;i<14;i++){const a=i/14*Math.PI*2,x=Math.cos(a)*44,z=14+Math.sin(a)*40;addBox(3.4,0.9,1.0,x,getH(x,z),z,MAT.sandbag,{kind:'sandbag',sc:1});}
+  F.tanks=[tankTarget(-40,-70,'PANZER IV',0xdcdcd8,260),tankTarget(0,-90,'PANZER V',0xdcdcd8,320),tankTarget(42,-74,'PANZER IV',0xdcdcd8,260)];
+  F.pa=[];for(let i=0;i<3;i++){const g=makeTank(0x5a6a3a,1.0);g.position.set(-8+i*8,getH(0,160),170+i*10);g.visible=false;F.pa.push(g);}
+  fireBarrel(-4,8,false);fireBarrel(8,20,false);F.snow=true;}
+function spawnBast(){for(const [x,z] of [[-36,-60],[-22,-66],[-8,-72],[10,-80],[24,-72],[38,-62],[6,-64],[-30,-80]])gSpawn(germanKind(),x,z);
+  for(let i=0;i<6;i++)spawnUnit('us','ally',R(-10,10),R(100,112),{state:'hold'});
+  for(const [x,z,t] of [[0,90,'ammo'],[4,60,'med'],[-6,44,'nade'],[0,20,'ammo'],[8,6,'med'],[-4,-6,'nade'],[10,30,'med']])spawnCrate(x,z,t);
+  msg('BASTOGNE, 22 DECEMBER 1944, 10:00',5);}
+function tickBast(dt){const F=MS.f;if(F.snow)snowTick(dt,F.snowRate||1);if(F.shell){F.sf=(F.sf??3)-dt;if(F.sf<=0){F.sf=R(4,7);barrage(P.x+R(-14,14),P.z+R(-18,-4),2,5);}}}
+function bastIntro(){cinematic([{d:6.5,from:[-12,3,150],to:[0,2.4,128],look:[0,4,40],fov:64,mood:'calm',sub:'101st Airborne. Surrounded at Bastogne. No winter gear, short on ammo.',who:'MCAULIFFE'}],()=>{});}
+function nutsCin(){cinematic([{d:5,from:[0,3,22],look:[0,3,-80],fov:62,mood:'tense',sub:'A German officer carries a note: surrender within two hours or be annihilated.',who:'NARRATOR'},{d:4,from:()=>[P.x,P.y+2,P.z],look:[0,5,-60],fov:60,sub:'To the German commander: NUTS!',who:'MCAULIFFE',mood:'triumph'}],()=>{setMood('tense');});}
+function airdropCin(){const F=MS.f;F.snow=false;applyAtmos({fog:0xbcd0e4,near:40,far:360,hemi:[0xe8f0ff,0x8a98ac,2.3],sun:[0xfff6e0,2.2],sunPos:[50,110,40],zen:0x6a9ad8,cL:0xf4f8ff,cD:0xb0c0d4,cover:0.12,water:false,gun:2.3,dith:0.05});
+  cinematic([{d:8,from:()=>[P.x,P.y+1.8,P.z],look:[0,50,20],fov:72,mood:'triumph',sub:'The sky is clear! Here come the C-47s!',who:'MCAULIFFE',ev:()=>{armada(10,170,-70,9,3,0);for(let i=0;i<8;i++)after(1.5+i*0.7,()=>chute(R(-20,20),60,R(-6,40),(x,z)=>spawnCrate(x,z,['ammo','med','nade'][i%3])));}}],()=>{});}
+function bastEnd(){const F=MS.f;let tm=0;F.pa.forEach((g,i)=>{g.visible=true;g.position.set(-8+i*8,getH(0,150),150+i*12);});
+  cinematic([{d:8,from:()=>[P.x+10,6,P.z+12],look:()=>[F.pa[0].position.x,2,F.pa[0].position.z],fov:60,mood:'triumph',sub:'Third Army! Patton has broken through!',who:'MCAULIFFE',ev:()=>{addEnt(d=>{tm+=d;F.pa.forEach(g=>{g.position.z-=11*d;g.position.y=getH(g.position.x,g.position.z);});return tm>9;});}},
+   {d:4,from:()=>[P.x,P.y+1.9,P.z],look:[0,6,120],fov:68,sub:'The siege of Bastogne is lifted.',who:'NARRATOR'}],()=>{F.fin=true;});}
+const STG_BAST=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>bastIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  goTo('DIG IN AT THE FOXHOLES',0,52,12,{announce:true,radio:[['SGT','Foxholes on the north side. Keep your head down and conserve ammo.']]}),
+  holdZone('HOLD THE PERIMETER',0,34,28,24,{every:8,firstWave:3,barText:'HOLDING THE PERIMETER',wave:()=>{wave(4,-70,-20,6);wave(4,70,-20,6);},radio:[['SGT','Germans coming through the snow! Pick your targets!']],init:()=>{setMood('battle');}}),
+  destroyT('DESTROY THE PANZERS',()=>MS.f.tanks,{radio:[['SGT','Panzers to the north! Get close and use grenades or the bazooka!']],init:()=>{MS.f.shell=true;},done:()=>{MS.f.shell=false;}}),
+  {base:'THE SURRENDER DEMAND',label:'THE SURRENDER DEMAND',cp:false,init:()=>nutsCin(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  holdZone('HOLD UNTIL THE SKY CLEARS',0,34,28,30,{every:7,firstWave:3,barText:'HOLDING ON',wave:()=>{wave(5,-70,-10,6);wave(5,70,-10,6);wave(3,0,-90,10);},radio:[['SGT','They are throwing everything at us. Hold!']],init:()=>{MS.f.snowRate=2;setMood('battle');}}),
+  {base:'AIRDROP',label:'AIRDROP',cp:false,init:()=>airdropCin(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  holdZone('BREAK THE LAST ASSAULT',0,34,28,20,{every:7,firstWave:2,barText:'LAST ASSAULT',wave:()=>{wave(5,-70,-10,6);wave(5,70,-10,6);},radio:[['SGT','Last push, boys! Patton is coming!']],init:()=>{setMood('battle');}}),
+  {base:'RELIEF',label:'RELIEF',init:()=>bastEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+
 // ---------------------------------------------------------------- campaign table
 const MISSIONS=[
   {id:'drop',short:'NIGHT DROP',name:'NIGHT DROP',loc:'COTENTIN PENINSULA - 6 JUNE 1944, 01:10',par:900,act:0,pal:['#0a0e1a','#1a2a24','#07090c'],mood:'calm',mkey:0,
@@ -1659,10 +1786,30 @@ const MISSIONS=[
    atmos:{fog:0xc8c0a8,near:30,far:250,hemi:[0xf0e8d0,0x6a5a48,2.1],sun:[0xffeac0,1.9],sunPos:[40,70,30],zen:0x88a8d0,cL:0xf4ecd8,cD:0xa89a82,cover:0.3,water:false,gun:2.2,dith:0.06},
    aggr:1,acc:0.8,squad:true,vis:1,height:hgtParis,pads:[],paint:paintParis,craters:()=>{},build:buildParis,spawn:spawnParis,start:{x:0,z:160,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'PARIS IS FREE',stages:STG_PARIS},
-  {id:'water',short:'WATER WALL',name:'WATER WALL',loc:'MOHNE DAM - 16 MAY 1943',soon:true,pal:['#0a1220', '#3a4a6a', '#10161e'],par:600,brief:[],objs:[]},
-  {id:'arnhem',short:'ARNHEM',name:'ARNHEM',loc:'OOSTERBEEK - SEPTEMBER 1944',soon:true,pal:['#8a8a8a', '#6a4a30', '#3a2418'],par:600,brief:[],objs:[]},
-  {id:'forest',short:'DARK FOREST',name:'DARK FOREST',loc:'HURTGEN - NOVEMBER 1944',soon:true,pal:['#4a5a4a', '#2a3426', '#0e140e'],par:600,brief:[],objs:[]},
-  {id:'bastogne',short:'BASTOGNE',name:'BASTOGNE',loc:'ARDENNES - DECEMBER 1944',soon:true,pal:['#c8d0d8', '#eef2f6', '#667'],par:600,brief:[],objs:[]},
+  {id:'water',short:'WATER WALL',name:'WATER WALL',loc:'MOHNE DAM - 16 MAY 1943, 00:20',par:700,act:2,pal:['#0a1220','#3a4a6a','#10161e'],mood:'calm',mkey:9,forceGun:'bar',
+   brief:['Operation Chastise: 617 Squadron will breach the Ruhr dams.','You are the bombardier of a Lancaster flying sixty feet over the reservoir.','Silence the flak towers, then release the bouncing bomb at the right moment.','Fire when the markers line up over the dam.'],
+   objs:['SILENCE THE FLAK TOWERS','DROP THE BOMB ON THE DAM'],
+   atmos:{fog:0x101a2a,near:20,far:220,hemi:[0x8aa0d0,0x262c3a,1.8],sun:[0xa8bcf0,1.3],sunPos:[-40,70,-30],zen:0x070c18,cL:0x2c3650,cD:0x121a2a,cover:0.4,stars:1,night:true,water:true,gun:1.8,dith:0.06},
+   aggr:1,acc:0.8,squad:false,vis:1,height:hgtWater,pads:[],paint:paintWater,craters:()=>{},build:buildWater,spawn:spawnWater,tick:tickWater,start:{x:0,z:190,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'FINISH WITH OVER 60 HEALTH',test:()=>P.hp>60},winMsg:'DAM BREACHED',stages:STG_WATER},
+  {id:'arnhem',short:'ARNHEM',name:'ARNHEM',loc:'OOSTERBEEK - 18 SEPTEMBER 1944, 14:30',par:1500,act:2,pal:['#8a8a8a','#6a4a30','#3a2418'],mood:'calm',mkey:10,
+   brief:['British paratroopers land at Arnhem to seize the Rhine bridges.','The relief column is stuck. You are cut off at Oosterbeek.','Hold the hotel perimeter against German armour.','Then fight your way to the river.'],
+   objs:['SECURE THE LZ, DEFEND THE HOTEL','KNOCK OUT THE TIGER, HOLD, EVACUATE'],
+   atmos:{fog:0xa8b0b4,near:30,far:240,hemi:[0xd0d8e0,0x5a5a4c,1.9],sun:[0xffe8c8,1.6],sunPos:[30,60,40],zen:0x8aa0b8,cL:0xe8ecf0,cD:0x8a9098,cover:0.7,water:true,gun:2.0,dith:0.06},
+   aggr:1,acc:0.8,squad:true,vis:1,height:hgtArnhem,pads:[],paint:paintArnhem,craters:()=>{},build:buildArnhem,spawn:spawnArnhem,tick:tickArnhem,start:{x:0,z:132,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'THE LONG WAY HOME',stages:STG_ARNHEM},
+  {id:'forest',short:'DARK FOREST',name:'DARK FOREST',loc:'HURTGEN - 16 NOVEMBER 1944, 08:00',par:1300,act:2,pal:['#4a5a4a','#2a3426','#0e140e'],mood:'tense',mkey:11,
+   brief:['The Hurtgen Forest is a meat grinder of mud, mines and tree bursts.','Artillery shells explode in the treetops and rain steel on you.','Find and kill the spotter, then break the pillbox line.','Keep moving. Never stop under the trees.'],
+   objs:['SURVIVE THE TREE BURSTS, KILL THE SPOTTER','DESTROY THE PILLBOXES'],
+   atmos:{fog:0x2a3a2c,near:6,far:95,hemi:[0x8aa090,0x2a3626,1.5],sun:[0xc8d8c0,0.9],sunPos:[20,60,10],zen:0x303c34,cL:0x6a7a6c,cD:0x2a3a2e,cover:0.95,water:false,gun:1.7,dith:0.07},
+   aggr:1,acc:0.8,squad:true,vis:0.8,height:hgtForest,pads:[],paint:paintForest,craters:()=>{},build:buildForest,spawn:spawnForest,tick:tickForest,start:{x:0,z:160,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'THE ROAD OPENS',stages:STG_FOREST},
+  {id:'bastogne',short:'BASTOGNE',name:'BASTOGNE',loc:'ARDENNES - 22 DECEMBER 1944, 10:00',par:1500,act:2,pal:['#c8d0d8','#eef2f6','#667'],mood:'tense',mkey:12,
+   brief:['The Battle of the Bulge: the 101st Airborne is surrounded at Bastogne.','Cold, low on ammunition, and offered a chance to surrender.','Hold the perimeter through the snow.','Survive until the weather clears and Patton arrives.'],
+   objs:['HOLD THE PERIMETER, DESTROY THE PANZERS','HOLD UNTIL THE SKY CLEARS'],
+   atmos:{fog:0xd4dce4,near:6,far:110,hemi:[0xe8eef8,0x8a96a8,2.1],sun:[0xe8eef8,1.2],sunPos:[20,50,30],zen:0x9aa8b8,cL:0xdce4ec,cD:0x9aa6b4,cover:0.9,water:false,gun:2.1,dith:0.06},
+   aggr:1,acc:0.8,squad:true,vis:0.9,height:hgtBast,pads:[],paint:paintBast,craters:()=>{},build:buildBast,spawn:spawnBast,tick:tickBast,start:{x:0,z:108,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'BASTOGNE RELIEVED',stages:STG_BAST},
   {id:'bridge',short:'THE BRIDGE',name:'THE BRIDGE',loc:'REMAGEN - 7 MARCH 1945',soon:true,pal:['#6a7a9a', '#4a5a50', '#2a3038'],par:600,brief:[],objs:[]},
   {id:'gotter',short:'GOTTERDAMMERUNG',name:'GOTTERDAMMERUNG',loc:'ALPINE REDOUBT - APRIL 1945',soon:true,pal:['#8aa0c0', '#e0e8f0', '#4a4a58'],par:600,brief:[],objs:[]},
   {id:'torgau',short:'TORGAU',name:'TORGAU',loc:'ELBE RIVER - 25 APRIL 1945',soon:true,pal:['#a8c4dc', '#7a9a5a', '#3a5a3a'],par:600,brief:[],objs:[]},
