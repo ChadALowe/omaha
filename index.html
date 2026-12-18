@@ -1454,6 +1454,155 @@ const STG_BOCAGE=[
   {base:'SAINT-GILLES IS OURS',label:'SAINT-GILLES IS OURS',test:()=>!!MS.f.fin,mark:()=>[]},
 ];
 
+// ---------------------------------------------------------------- ACT II shared
+function tankTarget(x,z,label,col=0x6a6a58,hp=260){const y=getH(x,z),g=makeTank(col,1.15);g.position.set(x,y,z);g.rotation.y=R(-0.4,0.4);const t={x,y,z,hp,destroyed:false,cs:[],ms:[g],label};
+  const b=addBox(3.4,2.3,6.6,x,y,z,MAT.metal,{kind:'metal',sc:1});b.c.tgt=t;t.cs.push(b.c);b.m.visible=false;targets.push(t);return t;}
+const gSpawn=(k,x,z,o={})=>spawnUnit('de',k,x,z,Object.assign({alert:false,sus:0,seed:R(0,6),baseA:R(-1,1)},o));
+const killZone=(a,b)=>()=>units.filter(u=>u.team==='de'&&!u.dead&&u.z>a&&u.z<b);
+const CL={a:ramp([200,208,216])},PAR={c:ramp([132,128,120])};
+// ---------------------------------------------------------------- ACT II-5. COBRA
+function hgtCobra(x,z){let h=1+(vnoise(x*0.03,z*0.03)-0.5)*2.4+(vnoise(x*0.1,z*0.1)-0.5)*0.4;const ax=Math.abs(x);if(ax>78)h+=Math.pow(ax-78,1.3)*0.9;return h;}
+function paintCobra(wx,wz,h,p,n,b){const q=vnoise(wx*0.06,wz*0.06);let r=q>0.55?HP.grass2:q<0.3?HP.dirt:HP.grass,k=0.3+p*0.3+(n-0.5)*0.15;if(Math.abs(wx)<3){r=HP.dirt;k=0.45+p*0.3;}if(wz<-14&&wz>-112){r=p>0.5?HP.mud:HP.dirt;k=0.25+p*0.4;}TP.r=r;TP.k=k;}
+function buildCobra(){const F=MS.f;hedgeX(96,[{x:-20,w:5},{x:30,w:5}],1.3);hedgeX(60,[{x:0,w:6},{x:-45,w:5},{x:40,w:5}],1.3);
+  for(let t=0,n=0;t<500&&n<30;t++){const x=R(-80,80),z=R(-20,150);if(Math.abs(x)<5)continue;tree(x,z);n++;}
+  for(const [x,z,w,d] of [[-26,-92,10,8],[22,-96,9,8],[-30,-120,9,8],[26,-124,10,8],[0,-134,12,8]])house(x,z,w,d,{h:4});
+  F.tanks=[tankTarget(-8,-86,'PANZER IV'),tankTarget(10,-104,'PANZER IV'),tankTarget(-14,-118,'PANZER IV')];F.sh=[];
+  for(const x of [-6,6,-12]){const g=makeTank(0x5a6a3a);g.position.set(x,getH(x,150),150);F.sh.push(g);}
+  nest(-30,-46,true);nest(30,-60,true);fireBarrel(8,-70,false);}
+function spawnCobra(){for(const [x,z] of [[-30,-40],[-18,-50],[0,-44],[14,-52],[30,-56],[24,-64],[-10,-70],[6,-80],[-24,-82],[40,-76],[-40,-70],[18,-86]])gSpawn(germanKind(),x,z);gSpawn('mg',-30,-46);gSpawn('mg',30,-60);
+  for(const [x,z] of [[-26,-88],[22,-92],[-30,-114],[28,-120],[0,-128],[-6,-130],[12,-126],[-20,-136]])gSpawn(germanKind(),x,z);
+  for(let i=0;i<5;i++)spawnUnit('us','ally',R(-6,6),R(114,124),{state:'hold'});
+  for(const [x,z,t] of [[0,100,'ammo'],[8,80,'med'],[-6,40,'nade'],[0,10,'med'],[-10,-20,'ammo'],[8,-30,'nade'],[0,-60,'med'],[-4,-110,'nade'],[6,-120,'ammo']])spawnCrate(x,z,t);
+  msg('SAINT-LO, 25 JULY 1944, 11:00 - OPERATION COBRA',5);}
+function cobraIntro(){const F=MS.f;cinematic([{d:5.5,from:[-30,3,126],to:[-6,2,122],look:[0,3,60],fov:64,mood:'calm',sub:'Three thousand aircraft. Then we walk through whatever is left.',who:'COL'}],()=>{});}
+function airCin(){const F=MS.f;let pl;
+  cinematic([{d:6,from:()=>[P.x,2,P.z],look:()=>pl&&pl[4]?pl[4].position:[0,60,0],fov:70,mood:'triumph',sub:'Here they come. Heads down, boys.',who:'COL',ev:()=>{pl=armada(15,110,-150,9,0,0);}},
+   {d:8,from:[-30,5,70],to:[-14,4,62],look:[0,3,-50],fov:60,shake:0.5,ev:()=>{for(let i=0;i<22;i++)after(i*0.32,()=>{const z=-20-i*5,x=R(-40,40);for(let k=0;k<3;k++){const xx=x+R(-8,8),zz=z+R(-4,4);spawnBoom(new V3(xx,getH(xx,zz)+2,zz),R(8,14));dust(xx,getH(xx,zz),zz,4,10);}sfx.boom(0.7);shake=Math.max(shake,0.8);flash(0.15,'255,230,190');});}},
+   {d:4,from:[-12,3,60],look:[0,3,-40],fov:62,sub:'Short bombs! Get down! ...they are clear. Move out!',who:'COL',ev:()=>{spawnBoom(new V3(-14,4,48),12);sfx.boom(1);shake=2;dust(-14,1,48,5,10);}}],()=>{setMood('tense');});}
+function cobraEnd(){const F=MS.f;let tm=0;F.sh.forEach((g,i)=>{g.position.set(-6+i*6,getH(-6+i*6,60),60+i*10);});
+  cinematic([{d:7,from:()=>[P.x+8,4,P.z+10],look:()=>[F.sh[0].position.x,2,F.sh[0].position.z],fov:58,mood:'triumph',sub:'Shermans are through! The line is broken!',who:'COL',ev:()=>{addEnt(dt=>{tm+=dt;F.sh.forEach(g=>{g.position.z-=11*dt;g.position.y=getH(g.position.x,g.position.z);});return tm>7;});}},
+   {d:4,from:()=>[P.x,P.y+1.9,P.z],look:[0,6,-150],fov:70,sub:'Brittany. Paris. Berlin.',who:'COL'}],()=>{F.fin=true;});}
+const STG_COBRA=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>cobraIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  goTo('MOVE UP TO THE START LINE',0,86,10,{announce:true,radio:[['COL','Stay behind the road. The Air Force is about to level the Panzer Lehr.']]}),
+  {base:'AIR STRIKE',label:'AIR STRIKE',cp:false,init:()=>airCin(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  killAll('CLEAR THE STUNNED DEFENDERS',killZone(-70,50),{radio:[['SGT','They are dazed. Move now before they recover!']]}),
+  goTo('ADVANCE DOWN THE ROAD',0,-40,10,{radio:[['SGT','Panzers are still alive in the village. Find them!']]}),
+  destroyT('DESTROY THE PANZER IVs',()=>MS.f.tanks,{radio:[['SGT','Get close and use grenades, or flank them with the Thompson!']],done:()=>{radio('COL','Crossroads at Saint-Lo is ahead. Take it!');}}),
+  holdZone('SECURE THE CROSSROADS',0,-110,22,22,{every:9,firstWave:3,barText:'HOLDING THE CROSSROADS',wave:()=>{wave(4,-70,-112,6);wave(4,70,-112,6);},radio:[['SGT','Counterattack! Do not let them retake the road!']],init:()=>{setMood('battle');}}),
+  {base:'BREAKOUT',label:'BREAKOUT',init:()=>cobraEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT II-6. FLAK (bomber)
+function makeBomber(sc=1){const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0x7a8470,flatShading:true}),d=new THREE.MeshLambertMaterial({color:0x2a2e28,flatShading:true});
+  const b=(w,h,l,x,y,z,mm=m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mm);q.position.set(x,y,z);g.add(q);};
+  b(2.4,2.4,22,0,0,0);b(1.6,1.6,4,0,0.4,-12.4,d);b(32,0.6,5,0,-0.5,0);b(10,0.4,3,0,0.3,10);b(0.4,3.8,3,0,2,10.4);for(const x of [-11,-5,5,11])b(1.3,1.3,3.2,x,-0.6,-3,d);g.scale.setScalar(sc);LG.add(g);return g;}
+function makeFighter(){const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0x5a6a66,flatShading:true}),d=new THREE.MeshLambertMaterial({color:0x1a1c1a,flatShading:true});
+  const b=(w,h,l,x,y,z,mm=m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mm);q.position.set(x,y,z);g.add(q);};b(1.2,1.2,8,0,0,0);b(9,0.3,2.2,0,-0.2,0.3);b(3.4,0.3,1.4,0,0.2,3.4);b(0.25,1.5,1.4,0,0.9,3.6);b(0.5,0.5,0.6,0,0,-4.2,d);LG.add(g);return g;}
+function newFighter(F){const g=makeFighter(),c=addBox(3,1.6,4,0,-500,0,MAT.metal,{kind:'metal',sc:1}).c;c.mesh.visible=false;const t={x:0,y:0,z:0,hp:120,destroyed:false,cs:[c],ms:[g],label:'BF 109',c};c.tgt=t;targets.push(t);const f={t,g,c,s:0,dur:1,wait:R(0.5,3),on:false,dead:false};F.fighters.push(f);return f;}
+function launchFighter(F,f){const a=R(0,6.28),r=230,side=Math.random()<0.5?-1:1;f.sx=Math.cos(a)*r;f.sz=Math.sin(a)*r;f.sy=R(-10,45);const b=a+Math.PI+side*0.5;f.ex=Math.cos(b)*r;f.ez=Math.sin(b)*r;f.ey=R(-20,40);f.dur=R(5.5,7.5);f.s=0;f.on=true;f.ft=0;f.passX=R(-24,24);f.passZ=R(-18,18);}
+function tickFlak(dt){const F=MS.f;const B=F.b;
+  if(F.fight){let act=F.fighters.filter(f=>f.on&&!f.dead).length;for(const f of F.fighters){if(f.dead){continue;}
+    if(!f.on){f.wait-=dt;if(f.wait<=0&&act<F.maxF){launchFighter(F,f);act++;}f.g.visible=false;f.c.off=true;continue;}
+    f.s+=dt;if(f.s>=f.dur){f.on=false;f.wait=R(1,3);continue;}const k=f.s/f.dur,q=k<0.5?k*2:(k-0.5)*2;let x,y,z;
+    if(k<0.5){x=lerp(f.sx,f.passX,sstep(q));z=lerp(f.sz,f.passZ,sstep(q));y=lerp(f.sy,0,sstep(q));}else{x=lerp(f.passX,f.ex,q*q);z=lerp(f.passZ,f.ez,q*q);y=lerp(0,f.ey,q*q);}
+    const px=f.g.position.x,pz=f.g.position.z;f.g.visible=true;f.g.position.set(B.x+x,B.y+y,B.z+z);f.g.lookAt(B.x+x+(B.x+x-px),B.y+y,B.z+z+(B.z+z-pz));f.g.rotation.z=Math.sin(f.s*3)*0.5;
+    const t=f.t,gx=f.g.position.x,gy=f.g.position.y,gz=f.g.position.z;t.x=gx;t.y=gy;t.z=gz;Object.assign(f.c,{x0:gx-1.5,x1:gx+1.5,y0:gy-0.8,y1:gy+0.8,z0:gz-2,z1:gz+2,off:false});
+    if(k>0.28&&k<0.46){f.ft-=dt;if(f.ft<=0){f.ft=0.09;addTracer(new V3(gx,gy,gz),new V3(P.x+R(-2,2),P.y+R(-1,1),P.z+R(-2,2)),[1,0.8,0.4],160);if(Math.random()<0.16){hurtPlayer(F.fdmg,{x:gx,y:gy,z:gz});sfx.boom(0.15);}}}
+    if(t.destroyed&&!f.dead){f.dead=true;F.kills++;f.g.visible=false;f.c.off=true;for(let i=emitters.length-1;i>=0;i--){const e=emitters[i];if(Math.abs(e.x-t.x)<0.01&&Math.abs(e.z-t.z)<0.01)emitters.splice(i,1);}
+      const fb=new THREE.Vector3(gx,gy,gz);let ft=0;addEnt(d=>{ft+=d;fb.y-=22*d;fb.z+=18*d;PS.smoke.add(fb.x,fb.y,fb.z,0,0.5,0,R(3,6),[0.12,0.12,0.12],0,0.1);PS.glow.add(fb.x,fb.y,fb.z,0,0,0,R(1,2),[1,0.5,0.2],0);return ft>3;});
+      newFighter(F);}}}
+  if(F.flak){F.fk=(F.fk??1)-dt;if(F.fk<=0){F.fk=R(0.5,1.3)/F.flakRate;const p=new V3(B.x+R(-60,60),B.y+R(-25,30),B.z+R(-70,40));spawnBoom(p,R(6,10));PS.smoke.add(p.x,p.y,p.z,0,0.4,0,R(8,12),[0.08,0.08,0.08],0,0.08);sfx.boom(0.4);if(p.distanceTo(new V3(P.x,P.y,P.z))<18){hurtPlayer(8,{x:p.x,y:p.y,z:p.z});}shake=Math.max(shake,0.4);}}
+  for(const c of F.clouds){c.position.z+=70*dt;if(c.position.z>B.z+300)c.position.z-=600;}}
+function spawnFlak(){}
+function buildFlak(){const F=MS.f;F.fighters=[];F.kills=0;F.maxF=3;F.fdmg=5;F.flakRate=1;F.fight=false;F.flak=false;F.clouds=[];
+  const B={x:0,y:50,z:0,yaw:0,g:makeBomber(),seat:{r:-1.9,f:-1.5,y:-0.4,eye:1.0},t:0,gone:false,tick:(h,dt)=>{h.t+=dt;h.y=50+Math.sin(h.t*0.9)*0.35;h.g.position.set(h.x,h.y,h.z);h.g.rotation.z=Math.sin(h.t*0.6)*0.03;}};B.g.position.set(0,50,0);HL.list.push(B);HL.on=true;F.b=B;P.heli=B;
+  for(const [x,y,z] of [[-40,45,-14],[44,56,-30],[-70,60,30],[78,40,24]]){const q=makeBomber();q.position.set(x,y,z);}
+  const cm=new THREE.MeshLambertMaterial({color:0xf0f4f8,flatShading:true,transparent:true,opacity:0.85});
+  for(let i=0;i<46;i++){const c=new THREE.Mesh(new THREE.SphereGeometry(R(10,24),6,5),cm);c.position.set(R(-260,260),R(-25,15),R(-300,300));c.scale.y=0.4;LG.add(c);F.clouds.push(c);}
+  for(let i=0;i<4;i++)newFighter(F);}
+function flakIntro(){const F=MS.f;cinematic([{d:5,from:[16,52,12],to:[10,50.5,-2],look:[-3,50,-24],fov:68,mood:'tense',sub:'Waist gunners, look sharp. Bandits at three o clock.',who:'PILOT'},
+   {d:3,from:()=>[P.x,P.y+1,P.z],look:[90,52,-60],fov:76,shake:0.2,sub:'Here they come!',who:'TAIL'}],()=>{F.fight=true;});}
+function flakBomb(){const F=MS.f;F.fight=false;F.flak=false;
+  cinematic([{d:3,from:[0,43,2],look:[0,-40,-8],fov:70,mood:'tense',sub:'Bomb bay doors open. Bombs away!',who:'BOMBARDIER',ev:()=>{for(let i=0;i<14;i++)after(i*0.15,()=>{const b=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,1.4),new THREE.MeshLambertMaterial({color:0x222222}));b.position.set(R(-1.5,1.5),F.b.y-2,-4+R(-2,2));LG.add(b);let t=0;addEnt(d=>{t+=d;b.position.y-=40*d;if(t>3){LG.remove(b);return true;}return false;});});}},
+   {d:5,from:[30,-20,-30],look:[0,-80,-60],fov:60,ev:()=>{for(let i=0;i<10;i++)after(1+i*0.3,()=>{spawnBoom(new V3(R(-20,20),-85,-70+R(-20,20)),R(18,30));sfx.boom(0.7);flash(0.12,'255,230,190');});},sub:'Direct hit on the marshalling yards!',who:'BOMBARDIER'}],()=>{F.flak=true;F.flakRate=1.6;F.fight=true;F.maxF=4;F.fdmg=6;});}
+function flakEnd(){const F=MS.f;F.fight=false;F.flak=false;cinematic([{d:6,from:[28,56,10],to:[20,54,0],look:[-30,50,-30],fov:62,mood:'triumph',sub:'White Cliffs ahead. We are going home, boys.',who:'PILOT'}],()=>{F.fin=true;});}
+const STG_FLAK=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>flakIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  {base:'SHOOT DOWN 5 FIGHTERS',label:()=>`SHOOT DOWN 5 FIGHTERS ${Math.min(5,MS.f.kills)}/5`,cp:false,announce:true,radio:[['TAIL','Bf 109s! Lead them! Aim at their noses!']],tick:()=>{MS.f.fight=true;},test:()=>MS.f.kills>=5,mark:()=>[],skip:()=>{MS.f.kills=5;}},
+  {base:'SURVIVE FLAK ALLEY',label:()=>`SURVIVE FLAK ALLEY ${Math.max(0,Math.ceil(24-SG.st))}s`,cp:false,radio:[['PILOT','Flak! We are over the coast. Hang on!'],['TAIL','Number three is on fire!']],init:()=>{MS.f.flak=true;MS.f.flakRate=1.3;MS.f.maxF=2;},
+   tick:()=>{if(SG.st>9&&!MS.f.burn){MS.f.burn=true;emitters.push({x:MS.f.b.x-11,y:MS.f.b.y,z:MS.f.b.z-3,t:0,rate:0.1,fire:true});}},test:()=>SG.st>=24,mark:()=>[],skip:()=>{}},
+  {base:'SHOOT DOWN 5 MORE',label:()=>`SHOOT DOWN 5 MORE ${Math.max(0,Math.min(10,MS.f.kills)-5)}/5`,cp:false,radio:[['TAIL','More bandits - they are coming for the cripple!']],init:()=>{MS.f.maxF=4;MS.f.fdmg=6;},test:()=>MS.f.kills>=10,mark:()=>[],skip:()=>{MS.f.kills=10;}},
+  {base:'BOMBS AWAY',label:'BOMBS AWAY',cp:false,init:()=>flakBomb(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  {base:'DEFEND THE RETURN',label:()=>`DEFEND THE RETURN ${Math.max(0,Math.min(14,MS.f.kills)-10)}/4`,cp:false,radio:[['TAIL','Last bandits, keep them off us!']],test:()=>MS.f.kills>=14,mark:()=>[],skip:()=>{MS.f.kills=14;}},
+  {base:'HOME',label:'HOME',cp:false,init:()=>flakEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT II-7. SKI SITE
+function hgtSki(x,z){let h=1+(vnoise(x*0.035,z*0.035)-0.5)*3+(vnoise(x*0.12,z*0.12)-0.5)*0.5;const ax=Math.abs(x);if(ax>78)h+=Math.pow(ax-78,1.3)*0.9;return h;}
+function paintSki(wx,wz,h,p,n,b){const q=vnoise(wx*0.07,wz*0.07);let r=q>0.5?HP.dgr:HP.grass,k=0.26+p*0.3+(n-0.5)*0.15;if(Math.hypot(wx,wz+100)<28){r=HP.dirt;k=0.35+p*0.3;}TP.r=r;TP.k=k;}
+function makeV1(){const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0x4a5048,flatShading:true});const b=(w,h,l,x,y,z)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);q.position.set(x,y,z);g.add(q);};b(0.9,0.9,7,0,0,0);b(5,0.2,1.2,0,0,0.6);b(0.5,0.7,1.2,0,0.8,3);b(0.7,0.7,2,0,0.9,3.6);LG.add(g);return g;}
+function buildSki(){const F=MS.f;
+  for(let t=0,n=0;t<1500&&n<130;t++){const x=R(-84,84),z=R(-150,150);if(Math.hypot(x,z+100)<30||Math.abs(x-30)<6&&Math.abs(z+40)<6)continue;tree(x,z);n++;}
+  const ry=getH(0,-90);const rm=new THREE.Mesh(new THREE.BoxGeometry(2,0.6,46),MAT.concrete);rm.position.set(0,ry+3.2,-110);rm.rotation.x=0.12;LG.add(rm);for(let i=0;i<4;i++){const q=new THREE.Mesh(new THREE.BoxGeometry(2,5+i*0.9,2),MAT.concrete);q.position.set(0,ry+i*0.8+1.4,-90-i*12);LG.add(q);}
+  F.v1=makeV1();F.v1.position.set(0,ry+3.9,-100);F.v1.rotation.x=0.12;
+  F.hall=house(-26,-92,10,8,{h:4.5});house(26,-84,10,8,{h:4.5});F.hut=house(30,-40,6,5,{h:3});
+  F.fuel=[fuelDump(-14,-60),fuelDump(18,-120)];
+  nest(-30,-70,true);nest(30,-130,true);fireBarrel(0,-60,false);fireBarrel(-20,-90,false);
+  F.ramphit=(()=>{capStart();addBox(10,3,8,-8,getH(-8,-96),-96,MAT.concrete,{kind:'concrete'});return{x:-8,z:-96,y:getH(-8,-96),w:10,d:8,h:3,parts:capEnd()};})();
+  addLight(0,30,-100,0xa0b0ff,18,160);spawnCrate(31,-38,'med');F.fuse=0;}
+function spawnSki(){for(const [x,z,r] of [[-6,30,1],[10,10,0],[-20,-10,1],[-30,-40,0],[14,-50,1],[-2,-68,0],[24,-70,1],[-36,-96,0]])gSpawn(r?'rifle':'smg',x,z,{route:[{x,z},{x:x+(r?14:-14),z:z+(r?0:6)}],ri:1,pause:R(0,2)});
+  for(const [x,z] of [[26,-84],[-8,-88],[8,-100],[-14,-110],[20,-110],[0,-124],[-30,-124],[34,-124],[12,-136]])gSpawn(germanKind(),x,z);gSpawn('mg',-30,-70);gSpawn('mg',30,-130);
+  for(let i=0;i<3;i++)spawnUnit('us','ally',R(-4,4),R(132,140),{state:'hold'});
+  for(const [x,z,t] of [[0,120,'ammo'],[4,70,'med'],[-12,20,'ammo'],[0,-20,'nade'],[20,-60,'med'],[-10,-80,'nade'],[10,-106,'ammo']])spawnCrate(x,z,t);
+  msg('PAS-DE-CALAIS, 12 AUGUST 1944, 23:40 - V-1 SITE',5);}
+function skiIntro(){const F=MS.f;let tm=0;cinematic([{d:5.5,from:[-26,5,130],to:[-6,3,112],look:()=>[F.v1.position.x,F.v1.position.y,F.v1.position.z-20],fov:62,mood:'tense',sub:'Doodlebugs. One every few minutes. Time we put a stop to it.',who:'MAJOR',
+    ev:()=>{const v=makeV1();v.position.set(0,getH(0,-90)+3.9,-100);v.rotation.x=0.12;addEnt(d=>{tm+=d;v.position.z-=(18+tm*16)*d;v.position.y+=(2+tm*3)*d;PS.glow.add(v.position.x,v.position.y,v.position.z+4,0,0,0,R(1.5,2.5),[1,0.6,0.2],0);if(tm>7){LG.remove(v);return true;}return false;});sfx.plane(0.8);}}],()=>{});}
+function skiBlow(){const F=MS.f;cinematic([{d:3,from:[-6,5,-60],look:[0,6,-100],fov:58,mood:'tense',sub:'Fuse is lit!',who:'MAJOR'},
+   {d:5,from:[-8,9,-64],to:[2,9,-72],look:[0,3,-98],fov:56,shake:0.7,ev:()=>{spawnBoom(new V3(0,6,-100),20);sfx.boom(1);flash(0.5,'255,230,190');F.v1.visible=false;after(0.6,()=>collapse(F.ramphit,{dir:[0,-1],seq:0.03}));after(1.4,()=>collapse(F.hall,{dir:[1,0]}));for(let i=0;i<8;i++)after(0.3*i,()=>{spawnBoom(new V3(R(-18,18),R(2,8),-100+R(-20,20)),R(8,14));sfx.boom(0.5);});}}],()=>{setMood('battle');});}
+function skiEnd(){const F=MS.f;cinematic([{d:5,from:()=>[P.x,P.y+1.9,P.z],look:[0,6,-100],fov:66,mood:'triumph',sub:'The launch site is out of action. Well done, lads.',who:'MAJOR'},{d:3,from:()=>[P.x,P.y+2,P.z],look:[0,30,-40],fov:60}],()=>{F.fin=true;});}
+const STG_SKI=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>skiIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  goTo('INFILTRATE THE WOODS',0,70,10,{announce:true,radio:[['MAJOR','Quiet as mice. The silenced pistol, F to knife.']]}),
+  killAll('SILENTLY ELIMINATE THE SENTRIES',killZone(-60,60),{radio:[['MAJOR','Patrols on the track. Take them one at a time.']]}),
+  goTo('STEAL THE LAUNCH DOCUMENTS',30,-38,4,{radio:[['MAJOR','Intelligence hut on the east side. Grab the plans.']]}),
+  destroyT('DESTROY THE FUEL DUMPS',()=>MS.f.fuel,{radio:[['MAJOR','Two fuel dumps feed the ramp. Burn them.']],done:()=>{radio('MAJOR','They know we are here. Charges on the ramp - go!');}}),
+  plantAt('SET CHARGES ON THE LAUNCH RAMP',0,-88,6,8,{barText:'PLACING CHARGES...',every:10,firstWave:4,wave:()=>wave(3,0,-130,16),radio:[['MAJOR','Cover me while I set the charges!']]}),
+  {base:'GET CLEAR OF THE RAMP',label:()=>MS.f.fuse>0?`GET CLEAR - CHARGES BLOW IN ${Math.ceil(MS.f.fuse)}`:'GET CLEAR OF THE RAMP',init:()=>{MS.f.fuse=18;},tick:(s,dt)=>{MS.f.fuse-=dt;},test:()=>MS.f.fuse<=0&&Math.hypot(P.x,P.z+100)>42,mark:()=>[pt(0,-34,3)],radio:[['MAJOR','Fuse lit! Everyone back!']],done:()=>skiBlow()},
+  goTo('ESCAPE TO THE EXTRACTION POINT',0,125,12,{radio:[['MAJOR','Truck at the road! Go go go!']]}),
+  {base:'EXTRACTED',label:'EXTRACTED',init:()=>skiEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT II-8. PARIS
+function hgtParis(x,z){let h=0.3+(vnoise(x*0.05,z*0.05)-0.5)*0.4;const ax=Math.abs(x);if(ax>82)h+=Math.pow(ax-82,1.3)*0.8;return h;}
+function paintParis(wx,wz,h,p,n,b){TP.r=(Math.abs(wx)<8||wz<-88&&wz>-150)?PAR.c:HP.dirt;TP.k=0.35+p*0.3+(n-0.5)*0.1;if(Math.abs(Math.abs(wx)-8)<0.5)TP.r=HP.dgr;}
+function buildParis(){const F=MS.f;
+  for(const z of [130,100,70,40,10,-20,-50]){house(-20,z,10,14,{h:8+((z/10)&1)*2});house(20,z,10,14,{h:9-((z/10)&1)*2});}
+  for(const x of [-60,-36,36,60]){house(x,-70,12,12,{h:7});house(x,-110,12,12,{h:8});house(x,-140,12,12,{h:7});}
+  F.gate=(()=>{capStart();addBox(10,5,1.2,0,getH(0,-30),-30,MAT.stone,{kind:'concrete'});addBox(1.8,7,1.8,-6,getH(0,-30),-30,MAT.stone,{kind:'concrete'});addBox(1.8,7,1.8,6,getH(0,-30),-30,MAT.stone,{kind:'concrete'});return{x:0,z:-30,y:getH(0,-30),w:12,d:2,h:5,parts:capEnd()};})();
+  F.hotel=house(0,-146,26,14,{h:11});
+  for(const [x,z,w] of [[0,60,10],[-4,100,12],[6,16,8]]){addBox(w,1.3,1.0,x,getH(x,z),z,MAT.sandbag,{kind:'sandbag',sc:1});addBox(1.0,1.0,4,x+w/2,getH(x,z),z+2,MAT.sandbag,{kind:'sandbag',sc:1});}
+  F.tank=tankTarget(-12,-96,'PANZER IV',0x5a5e52,260);fireBarrel(-8,40,false);fireBarrel(10,-10,false);
+  F.lt=[];for(let i=0;i<3;i++){const g=makeTank(0x5a6a3a,1.0);g.position.set(-6+i*6,getH(0,176),176+i*10);F.lt.push(g);}}
+function spawnParis(){for(const [x,z] of [[-4,50],[8,44],[-10,30],[4,18],[-6,6],[10,0],[2,-10],[-12,-4]])gSpawn(germanKind(),x,z);gSpawn('mg',0,16);gSpawn('mg',0,-16);
+  for(const [x,z] of [[-14,-40],[12,-46],[-4,-56],[8,-62],[-18,-70],[16,-78],[-8,-86],[4,-94],[22,-90],[-26,-84]])gSpawn(germanKind(),x,z);gSpawn('mg',-14,-60);
+  for(const [x,z] of [[-8,-120],[12,-126],[-20,-130],[22,-134],[0,-132],[-30,-110],[30,-112],[6,-110]])gSpawn(germanKind(),x,z);
+  for(let i=0;i<6;i++)spawnUnit('us','ally',R(-5,5),R(150,160),{state:'hold'});
+  for(const [x,z,t] of [[0,140,'ammo'],[-4,110,'med'],[6,80,'nade'],[-6,50,'ammo'],[0,30,'med'],[4,-10,'nade'],[-4,-50,'med'],[8,-80,'ammo'],[-6,-100,'nade'],[0,-120,'med']])spawnCrate(x,z,t);
+  msg('PARIS, 25 AUGUST 1944, 15:00 - THE LIBERATION',5);}
+function parisIntro(){cinematic([{d:5.5,from:[-8,4,170],to:[2,3,150],look:[0,4,60],fov:64,mood:'calm',sub:'Paris is rising. The Resistance holds the Prefecture. We hold the road.',who:'LECLERC'}],()=>{});}
+function parisBlow(){const F=MS.f;cinematic([{d:2.5,from:[-8,4,-14],look:[0,3,-30],fov:60,mood:'tense',sub:'Sappers! Blow the gate!',who:'CAPT'},{d:4,from:[6,6,-8],to:[10,5,-14],look:[0,3,-30],fov:58,shake:0.5,ev:()=>{after(0.5,()=>collapse(F.gate,{dir:[0,-1],seq:0.02}));}}],()=>{gaps.push(0);setMood('battle');});}
+function parisEnd(){const F=MS.f;let tm=0;F.lt.forEach((g,i)=>g.position.set(-8+i*8,getH(0,100),100+i*12));
+  cinematic([{d:4,from:()=>[P.x+10,6,P.z+16],look:[F.hotel.x,F.hotel.y+5,F.hotel.z],fov:56,mood:'tense',sub:'Hotel de Ville - Leclerc, fire!',who:'CAPT',ev:()=>{after(1.5,()=>{spawnBoom(new V3(0,6,-134),16);sfx.boom(1);collapse(F.hotel,{dir:[0,-1],seq:0.03});});}},
+   {d:8,from:()=>[P.x,P.y+2.4,P.z+14],look:()=>[F.lt[0].position.x,3,F.lt[0].position.z],fov:62,mood:'triumph',sub:'Paris is free! Vive la France!',who:'CAPT',ev:()=>{addEnt(d=>{tm+=d;F.lt.forEach(g=>{g.position.z-=12*d;g.position.y=getH(g.position.x,g.position.z);});if(Math.random()<d*2)tn(0.9,330+(Math.random()*4|0)*40,330+(Math.random()*4|0)*40,0.1,0,'sine');return tm>8;});}}],()=>{F.fin=true;});}
+const STG_PARIS=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>parisIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  goTo('REACH THE FIRST BARRICADE',0,66,10,{announce:true,radio:[['CAPT','Resistance fighters are with us. Stay off the roof lines.']]}),
+  killAll('CLEAR THE AVENUE',killZone(-8,60),{radio:[['CAPT','Snipers in the windows! Keep to the barricades!']]}),
+  plantAt('BLOW THE GATE',0,-22,6,6,{barText:'PLACING CHARGES...',every:10,firstWave:4,wave:()=>wave(3,0,-70,14),radio:[['CAPT','The gate is mined from the other side. Blow it!']],done:()=>parisBlow()}),
+  killAll('CLEAR THE SQUARE',killZone(-100,-8),{radio:[['CAPT','The square! Watch the rooftops!']]}),
+  destroyT('KNOCK OUT THE PANZER',()=>[MS.f.tank],{radio:[['CAPT','Panzer in the square! Get a grenade on its engine deck!']]}),
+  holdZone('HOLD THE SQUARE',0,-100,22,20,{every:9,firstWave:3,barText:'HOLDING THE SQUARE',wave:()=>{wave(4,-70,-112,8);wave(4,70,-112,8);},radio:[['CAPT','The garrison is trying to break out. Hold!']],init:()=>{setMood('battle');}}),
+  {base:'LIBERATION',label:'LIBERATION',init:()=>parisEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+
 // ---------------------------------------------------------------- campaign table
 const MISSIONS=[
   {id:'drop',short:'NIGHT DROP',name:'NIGHT DROP',loc:'COTENTIN PENINSULA - 6 JUNE 1944, 01:10',par:900,act:0,pal:['#0a0e1a','#1a2a24','#07090c'],mood:'calm',mkey:0,
@@ -1482,10 +1631,30 @@ const MISSIONS=[
    atmos:{fog:0xa8c0d0,near:25,far:230,hemi:[0xd0e0e8,0x5a6a44,2.1],sun:[0xfff0d0,2.0],sunPos:[40,80,30],zen:0x7aa0d0,cL:0xf0f0e8,cD:0x98a8b8,cover:0.5,water:false,gun:2.2,dith:0.06},
    aggr:0.95,acc:0.8,squad:true,vis:1,height:hgtBocage,pads:[],paint:paintBocage,craters:()=>{},build:buildBocage,spawn:spawnBocage,tick:tickBocage,start:{x:0,z:62,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 40 ENEMIES',test:()=>stats.kills>=40},winMsg:'SAINT-GILLES TAKEN',stages:STG_BOCAGE},
-  {id:'cobra',short:'COBRA',name:'COBRA',loc:'SAINT-LO - 25 JULY 1944',soon:true,pal:['#b08a60', '#8a7a5a', '#3a3028'],par:600,brief:[],objs:[]},
-  {id:'flak',short:'FLAK',name:'FLAK',loc:'OVER THE PAS-DE-CALAIS - AUG 1944',soon:true,pal:['#cfe0f0', '#ffffff', '#778'],par:600,brief:[],objs:[]},
-  {id:'ski',short:'SKI SITE',name:'SKI SITE',loc:'PAS-DE-CALAIS - AUG 1944',soon:true,pal:['#3a3050', '#8a8a7a', '#222'],par:600,brief:[],objs:[]},
-  {id:'paris',short:'PARIS',name:'PARIS',loc:'PARIS - 25 AUGUST 1944',soon:true,pal:['#d8c8a0', '#a09070', '#503830'],par:600,brief:[],objs:[]},
+  {id:'cobra',short:'COBRA',name:'COBRA',loc:'SAINT-LO - 25 JULY 1944, 11:00',par:1100,act:1,pal:['#b08a60','#8a7a5a','#3a3028'],mood:'calm',mkey:5,
+   brief:['The breakout from Normandy begins with the largest air strike in history.','Heavy bombers will carpet the Panzer Lehr positions.','Move in the moment the bombs stop, before the survivors recover.','Destroy the Panzers and hold the Saint-Lo crossroads.'],
+   objs:['WAIT FOR THE BOMBERS, THEN CLEAR THE LINE','DESTROY THE PANZERS, HOLD THE CROSSROADS'],
+   atmos:{fog:0xb8aa90,near:30,far:260,hemi:[0xe0d8c0,0x5a5240,2.0],sun:[0xfff0cc,1.8],sunPos:[30,80,20],zen:0x8aa0b8,cL:0xf0e8d8,cD:0x9a9080,cover:0.35,water:false,gun:2.1,dith:0.06},
+   aggr:1,acc:0.8,squad:true,vis:1,height:hgtCobra,pads:[],paint:paintCobra,craters:()=>{},build:buildCobra,spawn:spawnCobra,start:{x:0,z:120,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'THE LINE IS BROKEN',stages:STG_COBRA},
+  {id:'flak',short:'FLAK',name:'FLAK',loc:'OVER THE PAS-DE-CALAIS - 12 AUGUST 1944',par:900,act:1,pal:['#cfe0f0','#ffffff','#778'],mood:'tense',mkey:6,forceGun:'bar',
+   brief:['You are a waist gunner on a B-17 Flying Fortress.','Bf 109s will attack in waves and flak will fill the sky.','Shoot down the fighters. Lead your targets.','Survive until the bombs are away and we are home.'],
+   objs:['SHOOT DOWN THE FIGHTERS','SURVIVE FLAK ALLEY, BOMB THE TARGET, GET HOME'],
+   atmos:{fog:0xc8d6e4,near:60,far:520,hemi:[0xe8f0f8,0x8a98a8,2.3],sun:[0xfff8e8,2.2],sunPos:[60,120,40],zen:0x6a9ad0,cL:0xf0f8ff,cD:0xa0b0c0,cover:0.1,water:false,gun:2.3,dith:0.05},
+   aggr:1,acc:0.8,squad:false,vis:1,height:()=>-90,pads:[],paint:(wx,wz,h,p,n)=>{TP.r=CL.a;TP.k=0.5+p*0.3;},craters:()=>{},build:buildFlak,spawn:spawnFlak,tick:tickFlak,start:{x:0,z:0,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'FINISH WITH OVER 50 HEALTH',test:()=>P.hp>50},winMsg:'BACK TO BASE',stages:STG_FLAK},
+  {id:'ski',short:'SKI SITE',name:'SKI SITE',loc:'PAS-DE-CALAIS - 12 AUGUST 1944, 23:40',par:1000,act:1,pal:['#3a3050','#8a8a7a','#222'],mood:'calm',mkey:7,
+   brief:['British commandos are sent to destroy a V-1 launch site.','Go in quiet: silenced pistol, knife, shadows.','Take the launch plans, burn the fuel and blow the ramp.','Then get out before the garrison wakes.'],
+   objs:['INFILTRATE, STEAL THE PLANS, BURN THE FUEL','BLOW THE RAMP AND ESCAPE'],
+   atmos:{fog:0x14182a,near:8,far:150,hemi:[0x8aa0d0,0x262c3a,1.7],sun:[0xa8bcf0,1.1],sunPos:[-40,70,-30],zen:0x070c18,cL:0x2c3650,cD:0x121a2a,cover:0.55,stars:1,night:true,water:false,gun:1.6,dith:0.06},
+   aggr:0.8,acc:0.8,squad:true,silPistol:true,vis:1,height:hgtSki,pads:[],paint:paintSki,craters:()=>{},build:buildSki,spawn:spawnSki,start:{x:0,z:134,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'NO ALARM RAISED',test:()=>(stats.spotted||0)===0},winMsg:'RAMP DESTROYED',stages:STG_SKI},
+  {id:'paris',short:'PARIS',name:'PARIS',loc:'PARIS - 25 AUGUST 1944, 15:00',par:1100,act:1,pal:['#d8c8a0','#a09070','#503830'],mood:'calm',mkey:8,
+   brief:['Free French and American troops race into Paris.','Resistance fighters have risen all over the city.','Fight down the avenue, blow the gate and take the square.','Liberate the Hotel de Ville.'],
+   objs:['CLEAR THE AVENUE AND THE GATE','TAKE THE SQUARE AND LIBERATE PARIS'],
+   atmos:{fog:0xc8c0a8,near:30,far:250,hemi:[0xf0e8d0,0x6a5a48,2.1],sun:[0xffeac0,1.9],sunPos:[40,70,30],zen:0x88a8d0,cL:0xf4ecd8,cD:0xa89a82,cover:0.3,water:false,gun:2.2,dith:0.06},
+   aggr:1,acc:0.8,squad:true,vis:1,height:hgtParis,pads:[],paint:paintParis,craters:()=>{},build:buildParis,spawn:spawnParis,start:{x:0,z:160,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'PARIS IS FREE',stages:STG_PARIS},
   {id:'water',short:'WATER WALL',name:'WATER WALL',loc:'MOHNE DAM - 16 MAY 1943',soon:true,pal:['#0a1220', '#3a4a6a', '#10161e'],par:600,brief:[],objs:[]},
   {id:'arnhem',short:'ARNHEM',name:'ARNHEM',loc:'OOSTERBEEK - SEPTEMBER 1944',soon:true,pal:['#8a8a8a', '#6a4a30', '#3a2418'],par:600,brief:[],objs:[]},
   {id:'forest',short:'DARK FOREST',name:'DARK FOREST',loc:'HURTGEN - NOVEMBER 1944',soon:true,pal:['#4a5a4a', '#2a3426', '#0e140e'],par:600,brief:[],objs:[]},
