@@ -31,6 +31,7 @@ the most predictable result: the hex list is `PALETTE` in `index.html`.
 | File | Size | Used for |
 |---|---|---|
 | `tex_concrete`, `tex_wood`, `tex_sandbag`, `tex_metal`, `tex_hull`, `tex_crate`, `tex_burnt` | 64x64 tiling | Bunkers, seawall, sandbags, hedgehogs, boats, crates, wrecks. |
+| `tex_hedge`, `tex_stone`, `tex_roof` | 64x64 tiling | Hedgerows and tree crowns, farm and village walls, roof tiles (missions 2 and 3). |
 | `tex_wire` | 64x32, transparent | Barbed wire. |
 | `tex_gunwood`, `tex_gunwood_dark`, `tex_gunmetal`, `tex_parkerized`, `tex_bakelite`, `tex_olive`, `tex_brass` | 16x16 tiling | Materials of the 3D first-person guns (US wood, German wood, blued steel, parkerized steel, MP40 grip, bazooka tube, MG belt/clip). |
 | `tex_skin`, `tex_sleeve` | 16x16 tiling | Your hands and sleeves. |
