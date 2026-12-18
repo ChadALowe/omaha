@@ -613,7 +613,7 @@ function damageUnit(u,dmg,src,from,head){if(u.dead)return;if(u.kind==='bmg'&&src
       if(u.kind==='bmg'&&!u.bunker.silenced){u.bunker.silenced=true;msg(`BUNKER ${'ABC'[u.bunker.i]} SILENCED`);checkWin();}}
     else if(Math.random()<0.25)spawnCrate(u.x,u.z,'med');}
   else if(u.team==='de'&&src==='player'&&!u.target){u.react=Math.min(u.react,0.3);}}
-function hurtPlayer(dmg,from){if(!P.alive||CIN.on||P.invul)return;dmg*=P.heli?0.3:1;P.hp-=dmg;hurtFlash=Math.min(0.6,hurtFlash+0.3);shake=Math.max(shake,0.6);sfx.hurt();
+function hurtPlayer(dmg,from){if(!P.alive||CIN.on||P.invul)return;dmg*=(P.heli?0.3:1)*DF().dmg;P.hp-=dmg;hurtFlash=Math.min(0.6,hurtFlash+0.3);shake=Math.max(shake,0.6);sfx.hurt();
   const ang=Math.atan2(from.x-P.x,from.z-P.z),rel=angWrap(ang-(P.yaw+Math.PI));dmgInd.push({a:rel,t:1});P.look=rel>0.5?0:rel<-0.5?2:1;P.lookT=1.2;
   if(P.hp<=0){P.hp=0;P.alive=false;state='dead';endT=0;document.exitPointerLock?.();}}
 function explode(p,o){
@@ -664,7 +664,7 @@ function unitFire(u,tgt){
   const isP=tgt===P;const tp=isP?new V3(P.x,P.y+(P.crouch?0.55:0.95),P.z):new V3(tgt.x,tgt.y+1.0,tgt.z);
   const dir=tp.clone().sub(mz),dist=dir.length();dir.normalize();
   const right=new V3().crossVectors(dir,new V3(0,1,0)).normalize(),up=new V3().crossVectors(right,dir);
-  const s=((u.team==='us'?0.5:0.6)+dist*g.sk+(isP?(P.spdNow>5?0.8:P.spdNow>1?0.35:0):0))*(u.team==='de'?(MS.acc||1):1);
+  const s=((u.team==='us'?0.5:0.6)+dist*g.sk+(isP?(P.spdNow>5?0.8:P.spdNow>1?0.35:0):0))*(u.team==='de'?(MS.acc||1)*DF().acc:1);
   const a=R(-s,s),b=R(-s,s);const aim=tp.clone().addScaledVector(right,a).addScaledVector(up,b);const d2=aim.clone().sub(mz).normalize();
   const hh=isP?(P.crouch?0.45:0.8):0.8;const w=traceWorld(mz,d2,dist+60);
   const hitT=Math.abs(a)<0.33&&Math.abs(b)<hh&&w.t>dist-0.4;const end=hitT?aim:w.point;
@@ -681,7 +681,7 @@ function aiGerman(u,dt){
   if(u.kind!=='mg'&&u.kind!=='bmg'){for(const gr of grenades){if(gr.team==='us'&&Math.hypot(gr.p.x-u.x,gr.p.z-u.z)<7){const dx=u.x-gr.p.x,dz=u.z-gr.p.z,d=Math.hypot(dx,dz)||1;moveUnit(u,dx/d*4.5*dt,dz/d*4.5*dt);u.anim+=dt*10;u.moving=true;if(!u.fled){u.fled=true;sfx.voice(vol(u),1.3);}return;}}u.fled=false;}
   if(u.officer&&u.target){u.shoutT=(u.shoutT||0)-dt;if(u.shoutT<=0){u.shoutT=R(5,9);sfx.voice(vol(u)*1.3,0.85);}}
   if(u.state==='move'){const p=u.post;if(p){const dx=p.x-u.x,dz=p.z-u.z,d=Math.hypot(dx,dz);if(d<0.5)u.state='hold';else{moveUnit(u,dx/d*3.8*dt,dz/d*3.8*dt);u.anim+=dt*7;}}return;}
-  if(u.losT<=0){u.losT=R(0.35,0.6);const t=pickTarget(u,g.range);if(t!==u.target){u.target=t;if(t)u.react=R(0.5,1.2)*(u.kind==='bmg'?0.6:1);}}
+  if(u.losT<=0){u.losT=R(0.35,0.6);const t=pickTarget(u,g.range);if(t!==u.target){u.target=t;if(t)u.react=R(0.5,1.2)*DF().react*(u.kind==='bmg'?0.6:1);}}
   if(u.mobile&&!u.target&&P.alive){let gx=P.x,gz=P.z;const pd=Math.hypot(P.x-u.x,P.z-u.z);let row;
     if(MS.f.gs){row=HROWS.find(r=>u.z<r-1&&P.z>r+1);if(row!==undefined){const gp=MS.f.gs[row].reduce((a,b)=>Math.abs(b.x-u.x)<Math.abs(a.x-u.x)?b:a);gx=gp.x;gz=Math.abs(u.x-gp.x)>1.5?Math.min(u.z,row-3):row+4;}}
     const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);if(d>0.8&&(pd>25||row!==undefined)&&pd<(MS.chase||130)){const ox=u.x,oz=u.z;moveUnit(u,dx/d*3.2*dt,dz/d*3.2*dt);u.anim+=dt*8;u.moving=true;
@@ -692,7 +692,7 @@ function aiGerman(u,dt){
   if(canDuck&&u.duckT>0)return;
   if(u.burst>0){u.burstT-=dt;if(u.burstT<=0){unitFire(u,t);u.burst--;u.burstT=g.bt;if(u.burst<=0&&canDuck&&Math.random()<0.65)u.duckT=R(0.9,2.2);}}
   else{u.fireT-=dt;if(u.fireT<=0){if(u.kind==='sniper'&&!u.warned){u.warned=true;u.glint=0.9;u.fireT=0.9;}
-    else{u.warned=false;u.burst=Math.round(R(g.burst[0],g.burst[1]));u.burstT=0;u.fireT=R(g.gap[0],g.gap[1])*(MS.aggr||1)*(officerNear(u)?0.8:1);}}}
+    else{u.warned=false;u.burst=Math.round(R(g.burst[0],g.burst[1]));u.burstT=0;u.fireT=R(g.gap[0],g.gap[1])*(MS.aggr||1)*DF().aggr*(officerNear(u)?0.8:1);}}}
   if(u.kind!=='mg'&&u.kind!=='bmg'){u.gT-=dt;if(t===P&&u.gT<=0){const d=Math.hypot(P.x-u.x,P.z-u.z);if(d<24&&Math.random()<0.5){const from=eyeOf(u),dir=new V3(P.x-u.x,0,P.z-u.z).normalize();dir.y=0.55;dir.normalize();throwGrenade(from,dir,Math.sqrt(d*12)+R(-1,1),'de');}u.gT=R(7,13);}}
 }
 function planAlly(a){a.wp=[];
@@ -730,6 +730,7 @@ function onKey(c){
   if(c==='KeyT'&&(state==='title'||state==='loadout'||state==='missions'))downloadTemplates();
   if(state==='loadout'){const n=+c.replace('Digit','');if(n>=1&&n<=8)loadSel=n-1;if(c==='ArrowRight')loadSel=(loadSel+1)%8;if(c==='ArrowLeft')loadSel=(loadSel+7)%8;if(c==='Enter'||c==='Space')deploy();return;}
   if(state==='missions'&&c==='KeyU'){SAVE.all=true;saveGame();}
+  if(c==='KeyD'&&(state==='missions'||state==='brief'||state==='loadout'))cycleDiff();
   if(state==='brief'&&(c==='Enter'||c==='Space'))startFromBrief();
   if(state==='pause'&&c==='KeyB'){clearDynamic();state='missions';}
   if(CIN.on&&state==='play'){if(c==='Space'||c==='Enter'||c==='Escape')cinSkip();return;}
@@ -956,11 +957,12 @@ function drawMissions(){U.fillStyle='rgba(8,6,4,0.78)';U.fillRect(0,0,RW,RH);big
     smallText(String(i+1),c.x+8,c.y+12,'#fff','center',7);
     smallText(m.short||m.name,c.x+c.w/2,c.y+56,lock?'#887':'#fff','center',5);
     for(let q=0;q<3;q++)starAt(c.x+c.w/2-9+q*9,c.y+68,(SAVE.stars[m.id]||0)>q,3.2);});
-  smallText('CLICK A MISSION     [U] UNLOCK ALL',RW/2,RH-14,'#d8c8a4','center',8);}
+  {const h=inRect(DIFFR),dn=DF().n;U.fillStyle=h?'rgba(160,40,20,0.55)':'rgba(0,0,0,0.55)';U.fillRect(DIFFR.x,DIFFR.y,DIFFR.w,DIFFR.h);smallText('DIFFICULTY  < '+dn+' >   [D]',RW/2,DIFFR.y+9,dn==='VETERAN'?'#e86a4a':dn==='RECRUIT'?'#8ac86a':'#e8c050','center',8);}
+  smallText('CLICK A MISSION     [U] UNLOCK ALL',RW/2,RH-10,'#d8c8a4','center',8);}
 function drawBrief(){U.fillStyle='rgba(8,6,4,0.78)';U.fillRect(0,0,RW,RH);bigText(MS.name,RW/2,44,'#c8231a',28);smallText(MS.loc,RW/2,60,'#e8c050','center',9);
   MS.brief.forEach((l,i)=>smallText(l,RW/2,86+i*13,'#d8c8a4','center',8));
   smallText('OBJECTIVES',RW/2,156,'#e8c050','center',9);MS.objs.forEach((o,i)=>smallText('- '+o,RW/2,170+i*12,'#fff','center',8));
-  const d=BTN,hov=inRect(d);U.fillStyle=hov?'#a82a18':'#7a1c10';U.fillRect(d.x,d.y,d.w,d.h);U.fillStyle='#e8c050';U.fillRect(d.x,d.y,d.w,1);bigText(MS.forceGun?'DEPLOY':'CHOOSE WEAPON',RW/2,d.y+15,'#fff',12);}
+  const d=BTN,hov=inRect(d);U.fillStyle=hov?'#a82a18':'#7a1c10';U.fillRect(d.x,d.y,d.w,d.h);U.fillStyle='#e8c050';U.fillRect(d.x,d.y,d.w,1);bigText(MS.forceGun?'DEPLOY':'CHOOSE WEAPON',RW/2,d.y+15,'#fff',12);smallText('DIFFICULTY: '+DF().n+'   [D] CHANGE',RW/2,RH-6,'#c8b890','center',7);}
 function drawDebrief(){const e=endInfo||{stars:1,s2:false,s3:false};U.fillStyle='rgba(8,6,4,0.7)';U.fillRect(0,0,RW,RH);
   bigText(MS.winMsg,RW/2,62,'#d8c060',24);smallText(MS.name,RW/2,76,'#e8c050','center',9);
   for(let q=0;q<3;q++)starAt(RW/2-32+q*32,102,e.stars>q,13);
@@ -1066,7 +1068,7 @@ function destroyTarget(t){if(t.destroyed)return;t.destroyed=true;t.cs.forEach(c=
   emitters.push({x:t.x,y:t.y+1.2,z:t.z,t:0,rate:0.1,fire:true});if(MS.atmos.night)addLight(t.x,t.y+2,t.z,0xff8a40,26,36);
   msg((t.label||'FUEL DUMP')+' DESTROYED',3);explode(new V3(t.x,t.y+0.8,t.z),{r:9,dmg:120,src:'boom',bunkerR:0});}
 function noise(x,z,r){for(const u of units)if(!u.dead&&u.team==='de'&&!u.alert&&Math.hypot(u.x-x,u.z-z)<r)alertUnit(u,false);}
-function alertUnit(u,quiet){if(u.alert||u.dead)return;u.alert=true;sfx.voice(vol(u),R(0.9,1.15));u.excl=1.3;u.react=R(0.3,0.8);u.target=null;if(!quiet){stats.spotted++;msg('SPOTTED!',2);}
+function alertUnit(u,quiet){if(u.alert||u.dead)return;u.alert=true;sfx.voice(vol(u),R(0.9,1.15));u.excl=1.3;u.react=R(0.3,0.8)*DF().react;u.target=null;if(!quiet){stats.spotted++;msg('SPOTTED!',2);}
   for(const o of units)if(!o.dead&&o.team==='de'&&!o.alert&&Math.hypot(o.x-u.x,o.z-u.z)<22)alertUnit(o,true);}
 function stealthAI(u,dt){u.moving=false;
   if(u.route&&u.route.length){if(u.pause>0)u.pause-=dt;else{const w=u.route[u.ri%u.route.length],dx=w.x-u.x,dz=w.z-u.z,d=Math.hypot(dx,dz);
@@ -1910,21 +1912,21 @@ const MISSIONS=[
    brief:['Pathfinders jump first, hours before the invasion.','Your C-47 is hit and the stick is scattered across flooded fields.','Find your sergeant, light the drop zone, and blow the causeway bridge.','Hold the road until the sky fills with the armada.'],
    objs:['FIND THE SQUAD, SILENCE THE FLAK, LIGHT THE ZONE','DEFEND IT, BLOW THE BRIDGE, HOLD UNTIL DAWN'],
    atmos:{fog:0x101a2a,near:8,far:150,hemi:[0x8aa0d0,0x262c3a,1.7],sun:[0xa8bcf0,1.2],sunPos:[-40,70,-30],zen:0x070c18,cL:0x2c3650,cD:0x121a2a,cover:0.62,stars:1,night:true,water:true,gun:1.6,dith:0.06},
-   aggr:0.75,acc:0.8,squad:true,silPistol:true,vis:1,height:hgtDrop,pads:[{x:30,z:54,w:36,d:28}],paint:paintDrop,craters:()=>{},build:buildDrop,spawn:spawnDZ,tick:tickDrop,start:{x:-22,z:150,yaw:0},
+   aggr:0.78,acc:0.75,squad:true,silPistol:true,vis:1,height:hgtDrop,pads:[{x:30,z:54,w:36,d:28}],paint:paintDrop,craters:()=>{},build:buildDrop,spawn:spawnDZ,tick:tickDrop,start:{x:-22,z:150,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'NO ALARM BEFORE THE BEACONS ARE LIT',test:()=>(SG.pre??stats.spotted)===0},winMsg:'ZONE SECURED',stages:STG_DROP,
    thumb(g,x,y,w,h){g.fillStyle='#050810';g.fillRect(x,y,w,h);g.fillStyle='#fff';for(let i=0;i<14;i++)g.fillRect(x+(i*29)%w,y+(i*13)%(h*0.5),1,1);g.fillStyle='#17241c';g.fillRect(x,y+h*0.62,w,h*0.38);g.fillStyle='#3a4030';g.fillRect(x+w*0.3,y+h*0.2,18,4);g.fillStyle='#e87a2a';g.fillRect(x+w*0.3+14,y+h*0.2+2,3,3);}},
   {id:'hour',short:'H-HOUR',name:'H-HOUR',loc:'OMAHA BEACH, DOG GREEN - 6 JUNE 1944, 06:30',par:1000,act:0,pal:['#6b7a82','#a89066','#444'],mood:'tense',mkey:2,
    brief:['Landing craft are approaching Omaha at first light.','The Navy bombardment missed the beach defences.','Cross open sand, breach the seawall and silence the bunkers.','Climb the bluff and take Vierville.'],
    objs:['LAND, CROSS THE BEACH, BREACH THE SEAWALL','SILENCE THE BUNKERS, CLIMB THE BLUFF, TAKE VIERVILLE'],
    atmos:{fog:0x8e9aa2,near:22,far:250,hemi:[0xc8d0d8,0x4a4a44,1.9],sun:[0xf0e8d8,1.5],sunPos:[30,60,70],zen:0x6a7a88,cL:0xb8b8b0,cD:0x686a68,cover:0.8,water:true,gun:2.0,dith:0.06},
-   aggr:1,acc:0.72,squad:false,vis:1,height:hgtOmaha,pads:[],paint:paintOmaha,craters:cratersOmaha,build:buildHour,spawn:spawnHour,tick:tickHour,start:{x:0,z:190,yaw:0},
+   aggr:1,acc:0.74,squad:false,vis:1,height:hgtOmaha,pads:[],paint:paintOmaha,craters:cratersOmaha,build:buildHour,spawn:spawnHour,tick:tickHour,start:{x:0,z:190,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 30 ENEMIES',test:()=>stats.kills>=30},winMsg:'THE BEACH IS TAKEN',stages:STG_HOUR,
    thumb(g,x,y,w,h){g.fillStyle='#7d8a92';g.fillRect(x,y,w,h*0.5);g.fillStyle='#a89066';g.fillRect(x,y+h*0.5,w,h*0.5);g.fillStyle='#3a4048';g.fillRect(x+w*0.1,y+h*0.1,22,5);g.fillStyle='#555';g.fillRect(x+w*0.2,y+h*0.45,26,6);}},
   {id:'point',short:'THE POINT',name:'THE POINT',loc:'POINTE DU HOC - 6 JUNE 1944, 07:10',par:1000,act:0,pal:['#6a747c','#6a6050','#333'],mood:'tense',mkey:3,
    brief:['Rudder\'s Rangers must scale the 100-foot cliffs of Pointe du Hoc.','Six 155mm guns threaten both invasion beaches.','Climb under fire, take out fire control, then find the guns.','The casemates may be empty. Do not trust the map.'],
    objs:['CLIMB AND SECURE THE CLIFF TOP','FIND AND DESTROY THE GUNS, THEN HOLD'],
    atmos:{fog:0x8a949c,near:25,far:260,hemi:[0xc4ccd4,0x4a4a44,1.9],sun:[0xf0e4d0,1.5],sunPos:[-30,60,50],zen:0x6a7a88,cL:0xb8b8b0,cD:0x686a68,cover:0.75,water:true,gun:2.0,dith:0.06},
-   aggr:0.95,acc:0.78,squad:true,vis:1,height:hgtPoint,pads:[],paint:paintPoint,craters:cratersPoint,build:buildPoint,spawn:spawnPoint,tick:tickPoint,start:{x:0,z:34,yaw:0},
+   aggr:0.95,acc:0.8,squad:true,vis:1,height:hgtPoint,pads:[],paint:paintPoint,craters:cratersPoint,build:buildPoint,spawn:spawnPoint,tick:tickPoint,start:{x:0,z:34,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 30 ENEMIES',test:()=>stats.kills>=30},winMsg:'POINTE DU HOC TAKEN',stages:STG_POINT},
   {id:'bocage',short:'BOCAGE',name:'BOCAGE',loc:'NORMANDY - 12 JUNE 1944, 09:40',par:1100,act:0,pal:['#9ab8cc','#6c8c3c','#2a4a1e'],mood:'calm',mkey:4,
    brief:['Six days after D-Day the advance has stalled in the bocage.','Every field is ringed by earth-banked hedgerows.','Break through with a Sherman fitted with a hedge-cutter.','Take Saint-Gilles and defeat the Panzer counterattack.'],
@@ -1954,49 +1956,49 @@ const MISSIONS=[
    brief:['Free French and American troops race into Paris.','Resistance fighters have risen all over the city.','Fight down the avenue, blow the gate and take the square.','Liberate the Hotel de Ville.'],
    objs:['CLEAR THE AVENUE AND THE GATE','TAKE THE SQUARE AND LIBERATE PARIS'],
    atmos:{fog:0xc8c0a8,near:30,far:250,hemi:[0xf0e8d0,0x6a5a48,2.1],sun:[0xffeac0,1.9],sunPos:[40,70,30],zen:0x88a8d0,cL:0xf4ecd8,cD:0xa89a82,cover:0.3,water:false,gun:2.2,dith:0.06},
-   aggr:1,acc:0.8,squad:true,vis:1,height:hgtParis,pads:[],paint:paintParis,craters:()=>{},build:buildParis,spawn:spawnParis,start:{x:0,z:160,yaw:0},
+   aggr:1,acc:0.78,squad:true,vis:1,height:hgtParis,pads:[],paint:paintParis,craters:()=>{},build:buildParis,spawn:spawnParis,start:{x:0,z:160,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'PARIS IS FREE',stages:STG_PARIS},
   {id:'water',short:'WATER WALL',name:'WATER WALL',loc:'MOHNE DAM - 16 MAY 1943, 00:20',par:700,act:2,pal:['#0a1220','#3a4a6a','#10161e'],mood:'calm',mkey:9,forceGun:'bar',
    brief:['Operation Chastise: 617 Squadron will breach the Ruhr dams.','You are the bombardier of a Lancaster flying sixty feet over the reservoir.','Silence the flak towers, then release the bouncing bomb at the right moment.','Fire when the markers line up over the dam.'],
    objs:['SILENCE THE FLAK TOWERS','DROP THE BOMB ON THE DAM'],
    atmos:{fog:0x101a2a,near:20,far:220,hemi:[0x8aa0d0,0x262c3a,1.8],sun:[0xa8bcf0,1.3],sunPos:[-40,70,-30],zen:0x070c18,cL:0x2c3650,cD:0x121a2a,cover:0.4,stars:1,night:true,water:true,gun:1.8,dith:0.06},
-   aggr:1,acc:0.8,squad:false,vis:1,height:hgtWater,pads:[],paint:paintWater,craters:()=>{},build:buildWater,spawn:spawnWater,tick:tickWater,start:{x:0,z:190,yaw:0},
+   aggr:1,acc:0.78,squad:false,vis:1,height:hgtWater,pads:[],paint:paintWater,craters:()=>{},build:buildWater,spawn:spawnWater,tick:tickWater,start:{x:0,z:190,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'FINISH WITH OVER 60 HEALTH',test:()=>P.hp>60},winMsg:'DAM BREACHED',stages:STG_WATER},
   {id:'arnhem',usArt:'ally_brit',deArt:'german_ss',short:'ARNHEM',name:'ARNHEM',loc:'OOSTERBEEK - 18 SEPTEMBER 1944, 14:30',par:1500,act:2,pal:['#8a8a8a','#6a4a30','#3a2418'],mood:'calm',mkey:10,
    brief:['British paratroopers land at Arnhem to seize the Rhine bridges.','The relief column is stuck. You are cut off at Oosterbeek.','Hold the hotel perimeter against German armour.','Then fight your way to the river.'],
    objs:['SECURE THE LZ, DEFEND THE HOTEL','KNOCK OUT THE TIGER, HOLD, EVACUATE'],
    atmos:{fog:0xa8b0b4,near:30,far:240,hemi:[0xd0d8e0,0x5a5a4c,1.9],sun:[0xffe8c8,1.6],sunPos:[30,60,40],zen:0x8aa0b8,cL:0xe8ecf0,cD:0x8a9098,cover:0.7,water:true,gun:2.0,dith:0.06},
-   aggr:1,acc:0.8,squad:true,vis:1,height:hgtArnhem,pads:[],paint:paintArnhem,craters:()=>{},build:buildArnhem,spawn:spawnArnhem,tick:tickArnhem,start:{x:0,z:132,yaw:0},
+   aggr:0.95,acc:0.76,squad:true,vis:1,height:hgtArnhem,pads:[],paint:paintArnhem,craters:()=>{},build:buildArnhem,spawn:spawnArnhem,tick:tickArnhem,start:{x:0,z:132,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'THE LONG WAY HOME',stages:STG_ARNHEM},
   {id:'forest',short:'DARK FOREST',name:'DARK FOREST',loc:'HURTGEN - 16 NOVEMBER 1944, 08:00',par:1300,act:2,pal:['#4a5a4a','#2a3426','#0e140e'],mood:'tense',mkey:11,
    brief:['The Hurtgen Forest is a meat grinder of mud, mines and tree bursts.','Artillery shells explode in the treetops and rain steel on you.','Find and kill the spotter, then break the pillbox line.','Keep moving. Never stop under the trees.'],
    objs:['SURVIVE THE TREE BURSTS, KILL THE SPOTTER','DESTROY THE PILLBOXES'],
    atmos:{fog:0x2a3a2c,near:6,far:95,hemi:[0x8aa090,0x2a3626,1.5],sun:[0xc8d8c0,0.9],sunPos:[20,60,10],zen:0x303c34,cL:0x6a7a6c,cD:0x2a3a2e,cover:0.95,water:false,gun:1.7,dith:0.07},
-   aggr:1,acc:0.8,squad:true,vis:0.8,height:hgtForest,pads:[],paint:paintForest,craters:()=>{},build:buildForest,spawn:spawnForest,tick:tickForest,start:{x:0,z:160,yaw:0},
+   aggr:0.95,acc:0.76,squad:true,vis:0.8,height:hgtForest,pads:[],paint:paintForest,craters:()=>{},build:buildForest,spawn:spawnForest,tick:tickForest,start:{x:0,z:160,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'THE ROAD OPENS',stages:STG_FOREST},
   {id:'bastogne',usArt:'ally_usw',deArt:'german_w',short:'BASTOGNE',name:'BASTOGNE',loc:'ARDENNES - 22 DECEMBER 1944, 10:00',par:1500,act:2,pal:['#c8d0d8','#eef2f6','#667'],mood:'tense',mkey:12,
    brief:['The Battle of the Bulge: the 101st Airborne is surrounded at Bastogne.','Cold, low on ammunition, and offered a chance to surrender.','Hold the perimeter through the snow.','Survive until the weather clears and Patton arrives.'],
    objs:['HOLD THE PERIMETER, DESTROY THE PANZERS','HOLD UNTIL THE SKY CLEARS'],
    atmos:{fog:0xd4dce4,near:6,far:110,hemi:[0xe8eef8,0x8a96a8,2.1],sun:[0xe8eef8,1.2],sunPos:[20,50,30],zen:0x9aa8b8,cL:0xdce4ec,cD:0x9aa6b4,cover:0.9,water:false,gun:2.1,dith:0.06},
-   aggr:1,acc:0.8,squad:true,vis:0.9,height:hgtBast,pads:[],paint:paintBast,craters:()=>{},build:buildBast,spawn:spawnBast,tick:tickBast,start:{x:0,z:108,yaw:0},
+   aggr:0.92,acc:0.74,squad:true,vis:0.9,height:hgtBast,pads:[],paint:paintBast,craters:()=>{},build:buildBast,spawn:spawnBast,tick:tickBast,start:{x:0,z:108,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'BASTOGNE RELIEVED',stages:STG_BAST},
   {id:'bridge',short:'THE BRIDGE',name:'THE BRIDGE',loc:'REMAGEN - 7 MARCH 1945, 15:30',par:1300,act:3,pal:['#6a7a9a','#4a5a50','#2a3038'],mood:'calm',mkey:13,
    brief:['The Ludendorff Bridge at Remagen is the last intact Rhine crossing.','The Germans have wired it to blow.','Clear the town, cut the demolition wires and race across.','Destroy the MG towers and hold the east bank.'],
    objs:['CLEAR THE TOWN, CUT THE WIRES','CROSS, DESTROY THE TOWERS, HOLD THE BRIDGEHEAD'],
    atmos:{fog:0xa8b4bc,near:30,far:250,hemi:[0xd0d8e0,0x5a5a4c,1.9],sun:[0xfff0d0,1.6],sunPos:[30,60,40],zen:0x8aa0b8,cL:0xe8ecf0,cD:0x8a9098,cover:0.7,water:true,gun:2.0,dith:0.06},
-   aggr:1,acc:0.8,squad:true,vis:1,height:hgtBridge,pads:[],paint:paintBridge,craters:()=>{},build:buildBridge,spawn:spawnBridge,tick:tickBridge,start:{x:0,z:128,yaw:0},
+   aggr:0.92,acc:0.74,squad:true,vis:1,height:hgtBridge,pads:[],paint:paintBridge,craters:()=>{},build:buildBridge,spawn:spawnBridge,tick:tickBridge,start:{x:0,z:128,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'THE RHINE IS CROSSED',stages:STG_BRIDGE},
   {id:'gotter',usArt:'ally_usw',deArt:'german_w',short:'GOTTERDAMMERUNG',name:'GOTTERDAMMERUNG',loc:'ALPINE REDOUBT - APRIL 1945',par:1400,act:3,pal:['#8aa0c0','#e0e8f0','#4a4a58'],mood:'tense',mkey:14,
    brief:['The rumoured Alpine Redoubt: the last Nazi fortress.','Fight up through a mountain pass held by SS mountain troops.','Destroy the flak guns, breach the gate and blow the command bunker.','Then outrun the avalanche.'],
    objs:['CLEAR THE PASS, DESTROY THE FLAK','BREACH THE GATE, DESTROY THE BUNKER, ESCAPE'],
    atmos:{fog:0xd0dce8,near:14,far:180,hemi:[0xe8eef8,0x8a96a8,2.2],sun:[0xfff0d8,1.7],sunPos:[20,70,30],zen:0x7aa0d0,cL:0xe4ecf4,cD:0xa0b0c4,cover:0.5,water:false,gun:2.2,dith:0.06},
-   aggr:1,acc:0.8,squad:true,vis:1,height:hgtGot,pads:[],paint:paintGot,craters:()=>{},build:buildGot,spawn:spawnGot,tick:tickGot,start:{x:0,z:150,yaw:0},
+   aggr:0.88,acc:0.72,squad:true,vis:1,height:hgtGot,pads:[],paint:paintGot,craters:()=>{},build:buildGot,spawn:spawnGot,tick:tickGot,start:{x:0,z:150,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 40 ENEMIES',test:()=>stats.kills>=40},winMsg:'THE REDOUBT IS BURIED',stages:STG_GOT},
   {id:'torgau',deArt:'german_ss',short:'TORGAU',name:'TORGAU',loc:'ELBE RIVER - 25 APRIL 1945',par:1200,act:3,pal:['#a8c4dc','#7a9a5a','#3a5a3a'],mood:'calm',mkey:15,
    brief:['April 1945. The Third Reich is collapsing.','American patrols race east to the Elbe.','Cross the wrecked bridge and break the last SS line.','Meet the Red Army on the far bank.'],
    objs:['CROSS THE ELBE','BREAK THE LAST SS LINE, MEET THE RED ARMY'],
    atmos:{fog:0xbcc8c0,near:30,far:240,hemi:[0xe0e8e0,0x5a6a4c,2.0],sun:[0xfff4d8,1.7],sunPos:[30,60,40],zen:0x88a8c8,cL:0xecf0ec,cD:0x98a498,cover:0.55,water:true,gun:2.1,dith:0.06},
-   aggr:1,acc:0.8,squad:true,vis:1,height:hgtTorgau,pads:[],paint:paintTorgau,craters:()=>{},build:buildTorgau,spawn:spawnTorgau,start:{x:0,z:128,yaw:0},
+   aggr:0.88,acc:0.72,squad:true,vis:1,height:hgtTorgau,pads:[],paint:paintTorgau,craters:()=>{},build:buildTorgau,spawn:spawnTorgau,start:{x:0,z:128,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'THE WAR IN EUROPE IS WON',stages:STG_TORGAU},
 ];
 for(const m of MISSIONS)if(m.stages){m.objectives=()=>m.stages.map((s,i)=>({t:lab(s),d:i<SG.i,h:i>SG.i}));
@@ -2006,6 +2008,10 @@ MS=MISSIONS[0];
 // progress
 let SAVE={stars:{}};try{SAVE=Object.assign(SAVE,JSON.parse(localStorage.getItem('omaha44')||'{}'));}catch(e){}
 function saveGame(){try{localStorage.setItem('omaha44',JSON.stringify(SAVE));}catch(e){}}
+const DIFFS=[{n:'RECRUIT',acc:1.5,aggr:1.4,dmg:0.5,react:1.4},{n:'SOLDIER',acc:1,aggr:1,dmg:1,react:1},{n:'VETERAN',acc:0.75,aggr:0.72,dmg:1.4,react:0.7}];
+const DF=()=>DIFFS[SAVE.diff===undefined?1:SAVE.diff];
+const DIFFR={x:RW/2-86,y:RH-27,w:172,h:11};
+function cycleDiff(){SAVE.diff=((SAVE.diff===undefined?1:SAVE.diff)+1)%3;saveGame();}
 const unlocked=i=>!MISSIONS[i].soon&&(i===0||SAVE.all||(SAVE.stars[MISSIONS[i-1].id]||0)>0);
 let endInfo=null;
 function checkWin(){if(state!=='play'||!P.alive)return;if(MS.objectives().every(o=>o.d)){
@@ -2026,7 +2032,7 @@ function selectMission(i){if(MISSIONS[i].soon)return;CK=null;MI=i;MS=MISSIONS[i]
 function deploy(){resetGame(MS.forceGun||PRIMARIES[loadSel]);state='play';lock();}
 wrap.addEventListener('mousedown',e=>{initAudio();{const r=wrap.getBoundingClientRect();uiX=(e.clientX-r.left)/r.width*RW;uiY=(e.clientY-r.top)/r.height*RH;}
   if(state==='title'){state='missions';return;}
-  if(state==='missions'){MISSIONS.forEach((m,i)=>{if(unlocked(i)&&inRect(MC(i)))selectMission(i);});return;}
+  if(state==='missions'){if(inRect(DIFFR)){cycleDiff();return;}MISSIONS.forEach((m,i)=>{if(unlocked(i)&&inRect(MC(i)))selectMission(i);});return;}
   if(state==='brief'){startFromBrief();return;}
   if(state==='loadout'){PRIMARIES.forEach((id,i)=>{const c=CARD(i);if(uiX>c.x&&uiX<c.x+c.w&&uiY>c.y&&uiY<c.y+c.h){if(loadSel===i&&e.detail>1)deploy();loadSel=i;}});
     const d=DEPLOY;if(uiX>d.x&&uiX<d.x+d.w&&uiY>d.y&&uiY<d.y+d.h)deploy();return;}
