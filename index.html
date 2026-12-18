@@ -562,7 +562,7 @@ function playerShoot(){
 }
 function damageUnit(u,dmg,src){if(u.dead)return;if(u.kind==='bmg'&&src!=='player'&&src!=='boom')return;u.hp-=dmg;u.painT=0.25;if(u.hp>0&&u.team==='de'&&!u.alert)alertUnit(u,false);
   if(u.hp<=0){u.dead=true;u.deathT=0;bloodDecal(u.x,u.z);
-    if(u.team==='de'){if(src==='player'||src==='boom')stats.kills++;if(u.post)u.post.occ=null;const g=GW[u.kind];
+    if(u.team==='de'){if(MS.hearKills)noise(u.x,u.z,MS.hearKills);if(src==='player'||src==='boom')stats.kills++;if(u.post)u.post.occ=null;const g=GW[u.kind];
       if(g.drop&&Math.random()<g.dc)spawnDrop(g.drop,u.x+R(-0.6,0.6),u.z+1.3);else if(Math.random()<0.3&&u.kind!=='bmg')spawnCrate(u.x+R(-1,1),u.z+1.6,Math.random()<0.75?'ammo':'nade');
       if(u.kind==='bmg'&&!u.bunker.silenced){u.bunker.silenced=true;msg(`BUNKER ${'ABC'[u.bunker.i]} SILENCED`);checkWin();}}
     else if(Math.random()<0.25)spawnCrate(u.x,u.z,'med');}
@@ -635,7 +635,7 @@ function aiGerman(u,dt){
   if(u.losT<=0){u.losT=R(0.35,0.6);const t=pickTarget(u,g.range);if(t!==u.target){u.target=t;if(t)u.react=R(0.5,1.2)*(u.kind==='bmg'?0.6:1);}}
   if(u.mobile&&!u.target&&P.alive){let gx=P.x,gz=P.z;const pd=Math.hypot(P.x-u.x,P.z-u.z);let row;
     if(MS.f.gs){row=HROWS.find(r=>u.z<r-1&&P.z>r+1);if(row!==undefined){const gp=MS.f.gs[row].reduce((a,b)=>Math.abs(b.x-u.x)<Math.abs(a.x-u.x)?b:a);gx=gp.x;gz=Math.abs(u.x-gp.x)>1.5?Math.min(u.z,row-3):row+4;}}
-    const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);if(d>0.8&&(pd>25||row!==undefined)&&pd<130){const ox=u.x,oz=u.z;moveUnit(u,dx/d*3.2*dt,dz/d*3.2*dt);u.anim+=dt*8;u.moving=true;
+    const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);if(d>0.8&&(pd>25||row!==undefined)&&pd<(MS.chase||130)){const ox=u.x,oz=u.z;moveUnit(u,dx/d*3.2*dt,dz/d*3.2*dt);u.anim+=dt*8;u.moving=true;
       if(Math.hypot(u.x-ox,u.z-oz)<0.3*3.2*dt){u.mobile=false;}}}
   const t=u.target;if(!t||(t===P&&!P.alive)||(t!==P&&t.dead)){u.target=null;return;}
   u.react-=dt;if(u.react>0)return;
@@ -678,7 +678,7 @@ function onKey(c){
   if(c==='KeyT'&&(state==='title'||state==='loadout'||state==='missions'))downloadTemplates();
   if(state==='loadout'){const n=+c.replace('Digit','');if(n>=1&&n<=8)loadSel=n-1;if(c==='ArrowRight')loadSel=(loadSel+1)%8;if(c==='ArrowLeft')loadSel=(loadSel+7)%8;if(c==='Enter'||c==='Space')deploy();return;}
   if(state==='missions'&&c==='KeyU'){SAVE.all=true;saveGame();}
-  if(state==='brief'&&(c==='Enter'||c==='Space'))state='loadout';
+  if(state==='brief'&&(c==='Enter'||c==='Space'))startFromBrief();
   if(state==='pause'&&c==='KeyB'){clearDynamic();state='missions';}
   if(state!=='play')return;
   if(c==='KeyR'){const i=inst(),w=def();if(w.ping&&i.mag>0&&i.res>=0){i.res+=i.mag;i.mag=0;sfx.ping();P.reloadT=P.reloadTot=w.reload;sfx.reload();}else startReload();}
@@ -861,24 +861,24 @@ function drawUI(){
   if(state==='dead'&&endT>1)overlay('KILLED IN ACTION',[`TIME ON BEACH ${fmt(stats.time)}   KILLS ${stats.kills}   HEADSHOTS ${stats.heads}`,`ACCURACY ${stats.shots?Math.round(stats.hits/stats.shots*100):0}%`,'',endT>1.5?'CLICK TO CHOOSE A WEAPON':'']);
   if(state==='win'&&endT>1.5)drawDebrief();
 }
-const MC=i=>({x:16+i*152,y:56,w:144,h:150});
+const MC=i=>({x:6+i*94,y:56,w:88,h:150});
 const BTN={x:RW/2-60,y:RH-34,w:120,h:20};
 const inRect=r=>uiX>r.x&&uiX<r.x+r.w&&uiY>r.y&&uiY<r.y+r.h;
 function starAt(cx,cy,on,s=5){U.fillStyle=on?'#f0c020':'#3a342a';U.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?s*0.45:s;U.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}U.closePath();U.fill();}
-function drawMissions(){U.fillStyle='rgba(8,6,4,0.72)';U.fillRect(0,0,RW,RH);bigText('CAMPAIGN',RW/2,38,'#c8231a',24);
+function drawMissions(){U.fillStyle='rgba(8,6,4,0.72)';U.fillRect(0,0,RW,RH);bigText('CAMPAIGN',RW/2,38,'#c8231a',24);smallText('5 MISSIONS',RW/2,48,'#9c8c70','center',7);
   MISSIONS.forEach((m,i)=>{const c=MC(i),lock=!unlocked(i),hov=!lock&&inRect(c);
     U.drawImage(hudTex,c.x%300,0,c.w,HUDH,c.x,c.y,c.w,c.h);U.fillStyle=hov?'rgba(200,40,20,0.3)':'rgba(0,0,0,0.4)';U.fillRect(c.x,c.y,c.w,c.h);
     if(hov){U.fillStyle='#e8c050';U.fillRect(c.x,c.y,c.w,1);U.fillRect(c.x,c.y+c.h-1,c.w,1);U.fillRect(c.x,c.y,1,c.h);U.fillRect(c.x+c.w-1,c.y,1,c.h);}
-    m.thumb(U,c.x+6,c.y+6,c.w-12,64);if(lock){U.fillStyle='rgba(0,0,0,0.7)';U.fillRect(c.x+6,c.y+6,c.w-12,64);smallText('LOCKED',c.x+c.w/2,c.y+42,'#a88','center',9);}
-    smallText((i+1)+'. '+m.name,c.x+c.w/2,c.y+86,lock?'#887':'#fff','center',8);
-    const loc=m.loc.split(' - ');smallText(loc[0],c.x+c.w/2,c.y+98,'#c8b080','center',6);smallText(loc[1]||'',c.x+c.w/2,c.y+107,'#9c8c70','center',6);
-    for(let q=0;q<3;q++)starAt(c.x+c.w/2-14+q*14,c.y+126,(SAVE.stars[m.id]||0)>q,6);
-    smallText(lock?'FINISH THE PREVIOUS MISSION':'PAR '+fmt(m.par),c.x+c.w/2,c.y+143,'#9c8c70','center',6);});
+    m.thumb(U,c.x+4,c.y+4,c.w-8,64);if(lock){U.fillStyle='rgba(0,0,0,0.7)';U.fillRect(c.x+4,c.y+4,c.w-8,64);smallText('LOCKED',c.x+c.w/2,c.y+40,'#a88','center',9);}
+    smallText((i+1)+'. '+m.name,c.x+c.w/2,c.y+84,lock?'#887':'#fff','center',7);
+    const loc=m.loc.split(' - ');smallText(loc[0].replace('NORMANDY ',''),c.x+c.w/2,c.y+96,'#c8b080','center',5);smallText((loc[1]||'').replace(' 1944',''),c.x+c.w/2,c.y+105,'#9c8c70','center',5);
+    for(let q=0;q<3;q++)starAt(c.x+c.w/2-14+q*14,c.y+124,(SAVE.stars[m.id]||0)>q,5);
+    smallText(lock?'LOCKED':'PAR '+fmt(m.par),c.x+c.w/2,c.y+143,'#9c8c70','center',6);});
   smallText('CLICK A MISSION     [U] UNLOCK ALL',RW/2,RH-22,'#d8c8a4','center',8);}
 function drawBrief(){U.fillStyle='rgba(8,6,4,0.78)';U.fillRect(0,0,RW,RH);bigText(MS.name,RW/2,44,'#c8231a',28);smallText(MS.loc,RW/2,60,'#e8c050','center',9);
   MS.brief.forEach((l,i)=>smallText(l,RW/2,86+i*13,'#d8c8a4','center',8));
   smallText('OBJECTIVES',RW/2,156,'#e8c050','center',9);MS.objs.forEach((o,i)=>smallText('- '+o,RW/2,170+i*12,'#fff','center',8));
-  const d=BTN,hov=inRect(d);U.fillStyle=hov?'#a82a18':'#7a1c10';U.fillRect(d.x,d.y,d.w,d.h);U.fillStyle='#e8c050';U.fillRect(d.x,d.y,d.w,1);bigText('CHOOSE WEAPON',RW/2,d.y+15,'#fff',12);}
+  const d=BTN,hov=inRect(d);U.fillStyle=hov?'#a82a18':'#7a1c10';U.fillRect(d.x,d.y,d.w,d.h);U.fillStyle='#e8c050';U.fillRect(d.x,d.y,d.w,1);bigText(MS.forceGun?'DEPLOY':'CHOOSE WEAPON',RW/2,d.y+15,'#fff',12);}
 function drawDebrief(){const e=endInfo||{stars:1,s2:false,s3:false};U.fillStyle='rgba(8,6,4,0.7)';U.fillRect(0,0,RW,RH);
   bigText(MS.winMsg,RW/2,62,'#d8c060',24);smallText(MS.name,RW/2,76,'#e8c050','center',9);
   for(let q=0;q<3;q++)starAt(RW/2-32+q*32,102,e.stars>q,13);
@@ -930,9 +930,9 @@ function fuelDump(x,z,y){y=y??getH(x,z);const t={x,y,z,hp:70,destroyed:false,cs:
   for(let i=0;i<4;i++){const dx=(i%2)*1.15-0.6,dz=(i>>1)*1.15-0.6,b=addBox(1.0,1.15,1.0,x+dx,y-0.05,z+dz,MAT.fuel,{kind:'metal',sc:1});b.c.tgt=t;t.cs.push(b.c);}
   addBox(2.4,0.8,0.1,x,y+1.15,z+1.4,MAT.crate,{col:false,sc:1});targets.push(t);return t;}
 function hitTarget(t,dmg){if(t.destroyed)return;t.hp-=dmg;if(t.hp<=0)destroyTarget(t);}
-function destroyTarget(t){if(t.destroyed)return;t.destroyed=true;t.cs.forEach(c=>{c.off=true;c.mesh.visible=false;});
+function destroyTarget(t){if(t.destroyed)return;t.destroyed=true;t.cs.forEach(c=>{c.off=true;c.mesh.visible=false;});(t.ms||[]).forEach(m=>{m.visible=false;});
   emitters.push({x:t.x,y:t.y+1.2,z:t.z,t:0,rate:0.1,fire:true});if(MS.atmos.night)addLight(t.x,t.y+2,t.z,0xff8a40,26,36);
-  msg('FUEL DUMP DESTROYED',3);explode(new V3(t.x,t.y+0.8,t.z),{r:9,dmg:120,src:'boom',bunkerR:0});}
+  msg((t.label||'FUEL DUMP')+' DESTROYED',3);explode(new V3(t.x,t.y+0.8,t.z),{r:9,dmg:120,src:'boom',bunkerR:0});}
 function noise(x,z,r){for(const u of units)if(!u.dead&&u.team==='de'&&!u.alert&&Math.hypot(u.x-x,u.z-z)<r)alertUnit(u,false);}
 function alertUnit(u,quiet){if(u.alert||u.dead)return;u.alert=true;u.excl=1.3;u.react=R(0.3,0.8);u.target=null;if(!quiet){stats.spotted++;msg('SPOTTED!',2);}
   for(const o of units)if(!o.dead&&o.team==='de'&&!o.alert&&Math.hypot(o.x-u.x,o.z-u.z)<22)alertUnit(o,true);}
@@ -1050,6 +1050,59 @@ function tickNight(dt){const F=MS.f;if(!F.ext&&targets.every(t=>t.destroyed)){F.
     emitters.push({x:EXTRACT.x,y:getH(EXTRACT.x,EXTRACT.z)+1,z:EXTRACT.z,t:0,rate:0.2,fire:true});addLight(EXTRACT.x,getH(EXTRACT.x,EXTRACT.z)+3,EXTRACT.z,0x60ff90,30,40);}
   if(F.ext&&!F.reached&&Math.hypot(P.x-EXTRACT.x,P.z-EXTRACT.z)<EXTRACT.r)F.reached=true;}
 
+// ---------------------------------------------------------------- 4. POINTE DU HOC
+function hgtCliff(x,z){let h;if(z>20)h=0.6-(z-20)*0.02;else{const t=sstep(clamp((20-z)/34,0,1));h=0.6+t*21;}
+  if(z<-14)h+=(vnoise(x*0.08,z*0.08)-0.5)*3.5*clamp((-z-14)/10,0,1)+(vnoise(x*0.3,z*0.3)-0.5)*0.8;else h+=(vnoise(x*0.15,z*0.15)-0.5)*1.6*clamp((20-z)/30,0,1);
+  const ax=Math.abs(x);if(ax>76)h+=Math.pow(ax-76,1.3)*0.9;return h;}
+function paintCliff(wx,wz,h,p,n,b,i,j){let r,k;
+  if(Math.abs(wx)>74+p*3){r=RP.rock;k=0.35+p*0.4;}
+  else if(h<WL){r=RP.sub;k=0.3+p*0.3;}
+  else if(h<WL+0.3){r=(b<(h-WL)/0.3)?RP.sand:RP.wet;k=0.42+p*0.2;}
+  else if(wz>20){const t=clamp((wz-20)/40,0,1);r=b<t*0.8?RP.wet:RP.sand;k=0.45+p*0.25;}
+  else if(h<19){r=p>0.5?RP.rock:RP.dirt;k=0.28+p*0.5+(n-0.5)*0.15;}
+  else{const q=vnoise(wx*0.08,wz*0.08);r=q>0.55?RP.dirt:q<0.3?RP.dgr:RP.grass;k=0.35+p*0.35+(n-0.5)*0.15;}
+  TP.r=r;TP.k=k;}
+function cratersCliff(){for(let i=0;i<70;i++)crater(R(-70,70),R(-125,-45),R(2,3.6),false);for(let i=0;i<12;i++)crater(R(-60,60),R(25,50),R(1.5,2.5),false);}
+function gunPit(x,z){const y=getH(x,z),t={x,y,z,hp:150,destroyed:false,cs:[],ms:[],label:'ARTILLERY GUN'};
+  const b=addBox(2.6,1.3,3.2,x,y-0.1,z,MAT.dark,{kind:'concrete',sc:1});b.c.tgt=t;t.cs.push(b.c);
+  const bar=new THREE.Mesh(boxGeo(0.35,0.35,5,1),MAT.metal);bar.position.set(x,y+1.2,z+2.4);bar.rotation.x=-0.25;LG.add(bar);t.ms.push(bar);
+  addBox(6,1,0.7,x,y-0.2,z-2.6,MAT.sandbag,{kind:'sandbag',sc:1});addBox(0.7,1,5.4,x-3,y-0.2,z,MAT.sandbag,{kind:'sandbag',sc:1});addBox(0.7,1,5.4,x+3,y-0.2,z,MAT.sandbag,{kind:'sandbag',sc:1});
+  targets.push(t);return t;}
+function buildCliff(){const F=MS.f;
+  F.guns=[gunPit(-42,-78),gunPit(0,-94),gunPit(42,-82)];
+  for(const [x,z] of [[-20,-62],[22,-66],[-60,-70],[60,-72]])nest(x,z,Math.random()<0.5);
+  house(-24,-104,10,8,{h:3.6});house(30,-108,9,7,{h:3.2});
+  for(let i=0;i<8;i++){const x=R(-65,65),z=R(-60,-52);addBox(R(5,8),1.1,0.7,x,getH(x,z)-0.2,z,MAT.stone,{kind:'concrete'});}
+  for(let i=0;i<6;i++)emitters.push({x:R(-60,60),y:getH(0,-60)+1,z:R(-100,-55),t:0,rate:0.3,fire:false});
+  // wrecked landing craft in the shallows
+  for(const [x,z] of [[-20,70],[28,76]]){const fl=WL+0.25;addBox(3.4,0.3,9,x,fl-0.3,z,MAT.hull,{kind:'metal'});addBox(0.2,1.7,9,x-1.7,fl,z,MAT.hull,{kind:'metal'});addBox(0.2,1.7,9,x+1.7,fl,z,MAT.hull,{kind:'metal'});emitters.push({x,y:fl+1,z,t:0,rate:0.15,fire:true});}}
+function spawnCliff(){const F=MS.f,G=(k,x,z,o={})=>spawnUnit('de',k,x,z,o);
+  for(let i=0;i<9;i++)G(germanKind(),R(-62,62),R(-100,-50));
+  for(let i=0;i<4;i++)G(germanKind(),R(-40,40),R(-30,-10),{mobile:true});
+  F.guns.forEach(g=>{G('mg',g.x+(g.x<0?-5:5),g.z+3);G('rifle',g.x,g.z-5);});
+  for(let i=0;i<6;i++){const a=spawnUnit('us','ally',R(-8,8),R(66,72),{y:WL+0.25,state:'run'});planAlly(a);}
+  for(let i=0;i<10;i++)spawnCrate(R(-60,60),R(-45,30),['ammo','med','nade'][i%3]);
+  for(let i=0;i<4;i++)spawnCrate(R(-60,60),R(-95,-60),['ammo','nade'][i%2]);
+  msg('POINTE DU HOC - 6 JUNE, 07:10',5);msg('CLIMB THE CLIFF. KNOCK OUT THE 3 ARTILLERY GUNS.',6);msg('GRENADES AND ROCKETS DESTROY GUNS IN ONE HIT',7);}
+
+// ---------------------------------------------------------------- 5. OVERWATCH (sniper)
+function hgtSnipe(x,z){let h=(vnoise(x*0.03+3,z*0.03)-0.5)*2;if(z>70)h+=sstep(clamp((z-70)/28,0,1))*9;const d=Math.max(Math.abs(x)*0.8,Math.abs(z-5));return z>70?h:h*clamp((d-45)/25,0,1);}
+const SRows=[40,5,-30],SXs=[-62,-36,-8,20,46,70];
+function buildSnipe(){const F=MS.f;
+  hedgeX(78,[{x:-45,w:4},{x:5,w:4},{x:52,w:4}],1.3);
+  SRows.forEach(rz=>SXs.forEach((x,i)=>{if(Math.random()<0.2)return;house(x+R(-3,3),rz,R(9,12),8,{h:R(3.6,4.2)});}));
+  for(let i=0;i<8;i++){const x=R(-80,80),z=R(-60,66);if(SRows.some(r=>Math.abs(z-r)<7))continue;addBox(R(5,9),1.1,0.7,x,getH(x,z)-0.2,z,MAT.stone,{kind:'concrete'});}
+  for(let t=0,n=0;t<400&&n<30;t++){const x=R(-84,84),z=R(-60,66);if(SRows.some(r=>Math.abs(z-r)<8)||Math.abs(z-78)<4)continue;tree(x,z);n++;}
+  F.fires=[[-20,22],[30,-12]];F.fires.forEach(([x,z])=>fireBarrel(x,z,false));
+  addBox(3.6,0.9,0.7,0,getH(0,108)-0.2,108,MAT.sandbag,{kind:'sandbag',sc:1});addBox(0.7,0.9,2,-1.9,getH(-2,109)-0.2,109,MAT.sandbag,{kind:'sandbag',sc:1});addBox(0.7,0.9,2,1.9,getH(2,109)-0.2,109,MAT.sandbag,{kind:'sandbag',sc:1});}
+function spawnSnipe(){const G=(k,x,z,o={})=>spawnUnit('de',k,x,z,Object.assign({alert:false,sus:0,seed:R(0,6),baseA:R(-0.6,0.6),mobile:true},o));
+  const streets=[58,22,-12,-46];
+  for(let i=0;i<5;i++){const z=streets[i%4]+R(-1,1),a=R(-60,30),b=a+R(15,30);const u=G('rifle',a,z,{route:[{x:a,z},{x:b,z}],ri:1,pause:R(0,3),officer:true});u.spr.material.color.set(0xffd860);}
+  for(let i=0;i<11;i++){const z=streets[i%4],a=R(-70,40),b=Math.min(80,a+R(20,40));G(i%3?'rifle':'smg',a,z,{route:[{x:a,z},{x:b,z}],ri:1,pause:R(0,3)});}
+  MS.f.fires.forEach(([x,z])=>G('rifle',x+2,z+1));
+  for(const [x,z] of [[-6,112],[6,111],[0,118]])spawnCrate(x,z,'ammo');spawnCrate(10,113,'med');
+  msg('NORMANDY, 9 JUNE - OVERWATCH',5);msg('GOLD-TINTED OFFICERS ARE THE TARGETS. KILL ALL 5.',6);msg('RMB SCOPE, SHIFT STEADIES. SHOTS NEARBY WAKE THE VILLAGE.',7);}
+
 // ---------------------------------------------------------------- campaign table
 const MISSIONS=[
   {id:'omaha',name:'OMAHA BEACH',loc:'DOG GREEN SECTOR - 6 JUNE 1944, 06:31',par:600,
@@ -1082,6 +1135,24 @@ const MISSIONS=[
    star3:{text:'NEVER SPOTTED',test:()=>stats.spotted===0},winMsg:'EXTRACTION COMPLETE',
    thumb(g,x,y,w,h){g.fillStyle='#050810';g.fillRect(x,y,w,h);g.fillStyle='#fff';for(let i=0;i<22;i++)g.fillRect(x+(i*37)%w,y+(i*17)%(h*0.4),1,1);g.fillStyle='#10161e';g.fillRect(x,y+h*0.62,w,h*0.38);
      g.fillStyle='#1c2430';g.fillRect(x+w*0.2,y+h*0.5,18,h*0.12);g.fillRect(x+w*0.6,y+h*0.45,12,h*0.17);g.fillStyle='#e87a2a';g.fillRect(x+w*0.45,y+h*0.58,3,4);}},
+  {id:'hoc',name:'POINTE DU HOC',loc:'NORMANDY COAST - 6 JUNE 1944, 07:10',par:720,
+   brief:['Rangers must scale a 30 metre cliff to reach the German guns.','Those guns can shell both invasion beaches. They have to go.','Fight up the slope, then destroy all three artillery pieces.','Grenades and bazooka rockets wreck a gun in one hit.'],
+   objs:['DESTROY ALL 3 ARTILLERY GUNS'],
+   atmos:{fog:0x93989a,near:22,far:230,hemi:[0xc8ccd0,0x4a4438,2.0],sun:[0xffe0c0,1.8],sunPos:[-40,60,50],zen:0x4e5c6a,cL:0xaeb0aa,cD:0x474c52,cover:0.4,water:true},
+   aggr:0.7,acc:0.8,height:hgtCliff,paint:paintCliff,craters:cratersCliff,build:buildCliff,spawn:spawnCliff,start:{x:0,z:70,yaw:0},squad:true,
+   objectives(){const d=targets.filter(t=>t.destroyed).length;return[{t:`DESTROY ARTILLERY GUNS ${d}/3`,d:d===3}];},
+   markers(){return targets.filter(t=>!t.destroyed).map(t=>({p:new V3(t.x,t.y+3,t.z)}));},
+   star3:{text:'FINISH WITH OVER 40% HEALTH',test:()=>P.hp>40},winMsg:'THE GUNS ARE SILENCED',
+   thumb(g,x,y,w,h){g.fillStyle='#6a747c';g.fillRect(x,y,w,h*0.45);g.fillStyle='#4e6a74';g.fillRect(x,y+h*0.8,w,h*0.2);g.fillStyle='#6a6050';g.beginPath();g.moveTo(x,y+h*0.8);g.lineTo(x+w*0.3,y+h*0.25);g.lineTo(x+w,y+h*0.25);g.lineTo(x+w,y+h*0.8);g.fill();g.fillStyle='#444';g.fillRect(x+w*0.55,y+h*0.2,8,5);}},
+  {id:'snipe',name:'OVERWATCH',loc:'NORMANDY VILLAGE - 9 JUNE 1944, 14:00',par:600,
+   brief:['A German command group is meeting in the village below.','You have a scoped Springfield and a hill overlooking it.','Pick off the five officers, marked in gold. Headshots kill outright.','Shots near the others wake them up. They will come for you.'],
+   objs:['ELIMINATE ALL 5 OFFICERS'],forceGun:'springfield',
+   atmos:{fog:0xb4bec0,near:60,far:320,hemi:[0xd6e2ea,0x5a5a3a,2.1],sun:[0xfff0d0,2.3],sunPos:[40,80,30],zen:0x5e8ab0,cL:0xe6ecf0,cD:0x98a4ae,cover:0.5,gun:2.3},
+   aggr:0.8,acc:0.9,chase:300,hearKills:22,height:hgtSnipe,paint:paintFields,craters:cratersFields,build:buildSnipe,spawn:spawnSnipe,start:{x:0,z:112,yaw:0},lane:z=>Math.sin(z*0.02)*10,
+   objectives(){const o=units.filter(u=>u.officer),d=o.filter(u=>u.dead).length;return[{t:`ELIMINATE OFFICERS ${d}/${o.length}`,d:d===o.length}];},
+   markers(){return units.filter(u=>u.officer&&!u.dead).map(u=>({p:new V3(u.x,u.y+2.7,u.z)}));},
+   star3:{text:'ACCURACY ABOVE 40%',test:()=>stats.shots>0&&stats.hits/stats.shots>0.4},winMsg:'TARGETS ELIMINATED',
+   thumb(g,x,y,w,h){g.fillStyle='#8db0c8';g.fillRect(x,y,w,h*0.4);g.fillStyle='#6c8c3c';g.fillRect(x,y+h*0.4,w,h*0.6);g.fillStyle='#8a7a5a';g.fillRect(x+w*0.2,y+h*0.5,12,8);g.fillRect(x+w*0.6,y+h*0.55,10,7);g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.arc(x+w/2,y+h*0.5,16,0,6.3);g.stroke();g.fillStyle='#000';g.fillRect(x+w/2-16,y+h*0.5,32,1);g.fillRect(x+w/2,y+h*0.5-16,1,32);}},
 ];
 MS=MISSIONS[0];
 // progress
@@ -1102,16 +1173,17 @@ document.addEventListener('mousemove',e=>{const r=wrap.getBoundingClientRect();u
   if(state!=='play'||!P.alive)return;const fovK=cam.fov/72,sens=0.0022*lerp(1,0.55,P.ads)*Math.max(fovK,0.25);P.yaw-=e.movementX*sens;P.pitch=clamp(P.pitch-e.movementY*sens,-1.5,1.5);
   P.swayX=clamp(P.swayX+e.movementX*0.0004,-0.06,0.06);P.swayY=clamp(P.swayY+e.movementY*0.0004,-0.05,0.05);});
 function lock(){try{const r=wrap.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
+function startFromBrief(){if(MS.forceGun){loadSel=Math.max(0,PRIMARIES.indexOf(MS.forceGun));deploy();}else state='loadout';}
 function selectMission(i){MI=i;MS=MISSIONS[i];previewMission(MS);state='brief';}
 function deploy(){resetGame(PRIMARIES[loadSel]);state='play';lock();}
 wrap.addEventListener('mousedown',e=>{initAudio();{const r=wrap.getBoundingClientRect();uiX=(e.clientX-r.left)/r.width*RW;uiY=(e.clientY-r.top)/r.height*RH;}
   if(state==='title'){state='missions';return;}
   if(state==='missions'){MISSIONS.forEach((m,i)=>{if(unlocked(i)&&inRect(MC(i)))selectMission(i);});return;}
-  if(state==='brief'){state='loadout';return;}
+  if(state==='brief'){startFromBrief();return;}
   if(state==='loadout'){PRIMARIES.forEach((id,i)=>{const c=CARD(i);if(uiX>c.x&&uiX<c.x+c.w&&uiY>c.y&&uiY<c.y+c.h){if(loadSel===i&&e.detail>1)deploy();loadSel=i;}});
     const d=DEPLOY;if(uiX>d.x&&uiX<d.x+d.w&&uiY>d.y&&uiY<d.y+d.h)deploy();return;}
   if(state==='pause'){state='play';lock();return;}
-  if(state==='dead'||state==='win'){if(endT>1.5){if(state==='win'){if(MI+1<MISSIONS.length)selectMission(MI+1);else{clearDynamic();state='missions';}}else state='loadout';}return;}
+  if(state==='dead'||state==='win'){if(endT>1.5){if(state==='win'){if(MI+1<MISSIONS.length)selectMission(MI+1);else{clearDynamic();state='missions';}}else if(MS.forceGun)startFromBrief();else state='loadout';}return;}
   if(document.pointerLockElement!==wrap)lock();
   if(e.button===0){mouseDown=true;clickEdge=true;}if(e.button===2)adsHeld=true;});
 document.addEventListener('mouseup',e=>{if(e.button===0)mouseDown=false;if(e.button===2)adsHeld=false;});
@@ -1132,7 +1204,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;
   else if(state!=='pause')update(dt);
   ambient(dt);poseGun(dt);render();drawUI();requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
-window.__game={P,get units(){return units},bunkers,cam,playerShoot,stats:()=>stats,explode,V3,update,poseGun,render,drawUI,GUNS,ICONS,get drops(){return drops},
+window.__game={traceWorld,P,get units(){return units},bunkers,cam,playerShoot,stats:()=>stats,explode,V3,update,poseGun,render,drawUI,GUNS,ICONS,get drops(){return drops},
   get state(){return state},set state(v){state=v},deploy,MISSIONS,selectMission,previewMission,get MS(){return MS},targets,get emitters(){return emitters},SAVE,get endInfo(){return endInfo},checkWin,views,gunRT,gunScene,gunCam,renderer,setSel:i=>loadSel=i,onKey,ART,postMat};
 </script>
 </body>
