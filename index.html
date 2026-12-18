@@ -237,6 +237,8 @@ const sfx={
   crack(v){nz(0.12,2600,0.3*v,0,'bandpass',3);tn(0.15,300,90,0.3*v);},
   dying(v){tn(0.45,340,110,0.16*v,0,'sawtooth');nz(0.3,900,0.12*v,0.05,'bandpass',1.5);},
   voice(v,p=1){tn(0.14,170*p,140*p,0.1*v,0,'sawtooth');nz(0.14,1100*p,0.14*v,0,'bandpass',4);tn(0.2,150*p,110*p,0.09*v,0.15,'sawtooth');nz(0.2,800*p,0.12*v,0.15,'bandpass',4);},
+  radio(){nz(0.1,3200,0.12,0,'bandpass',2);tn(0.06,1900,1700,0.05,0.09,'square');},
+  done(){tn(0.12,660,660,0.12,0,'triangle');tn(0.2,990,990,0.12,0.11,'triangle');},
   plane(v){tn(7,70,62,0.1*v,0,'sawtooth');tn(7,140,124,0.05*v,0,'sawtooth');nz(7,300,0.06*v);},
   step(v){nz(0.06,700,0.07*v);},
 };
@@ -500,7 +502,7 @@ function rayCyl(o,d,u,maxT){const h=1.85,r=0.34,ox=o.x-u.x,oz=o.z-u.z,A=d.x*d.x+
   for(const t of [(-B-sq)/(2*A),(-B+sq)/(2*A)]){if(t<0||t>maxT)continue;const y=o.y+d.y*t-(u.y-0.8*(u.duck||0));if(y>=0&&y<=h)return{t,head:y>h-0.32};}return null;}
 
 // ============================================================ GAME STATE
-let slowT=0,state='title',units=[],grenades=[],rockets=[],crates=[],drops=[],shells=[],msgs=[],dmgInd=[],T=0,endT=0,shake=0,hurtFlash=0,hitMark=0;
+let SG={i:0,begun:-1,st:0,prog:0,rad:[],cur:null,bar:null,pre:null},slowT=0,state='title',units=[],grenades=[],rockets=[],crates=[],drops=[],shells=[],msgs=[],dmgInd=[],T=0,endT=0,shake=0,hurtFlash=0,hitMark=0;
 let stats={kills:0,shots:0,hits:0,heads:0,time:0},waveT=0,reinfT=0,shellT=0,ambT=0,beachShellT=0,loadSel=0,curView=null;
 const P={x:0,y:0,z:96,vy:0,yaw:0,pitch:0,hp:100,eye:1.6,crouch:false,ads:0,stam:100,nades:4,wi:0,fireCd:0,reloadT:0,reloadTot:1,bloom:0,kick:0,bob:0,spdNow:0,lookT:0,look:1,alive:true,onGround:true,stepT:0,
   slots:[],cycle:0,swayX:0,swayY:0,sprintA:0,swapT:0,throwT:0,fireFlash:0};
@@ -529,6 +531,7 @@ function previewMission(m){clearDynamic();buildLevel(m);}
 function resetGame(primary){
   clearDynamic();buildLevel(MS);const sp=MS.start;
   Object.assign(P,{x:sp.x,z:sp.z,y:Math.max(getH(sp.x,sp.z),WL)+0.25,vy:0,yaw:sp.yaw,pitch:0.08,hp:100,crouch:false,ads:0,stam:100,nades:4,wi:0,fireCd:0,reloadT:0,bloom:0,kick:0,alive:true,cycle:0,swapT:0.5,slots:[newInst(primary),newInst('colt')]});
+  SG={i:0,begun:-1,st:0,prog:0,rad:[],cur:null,bar:null,pre:null,cr:0};
   T=0;endT=0;endInfo=null;stats={kills:0,shots:0,hits:0,heads:0,time:0,spotted:0};waveT=22;reinfT=12;shellT=6;beachShellT=2;
   MS.spawn();
 }
@@ -842,6 +845,8 @@ function drawCrosshair(){if(P.ads>0.5)return;const w=def();const g=Math.round(3+
   U.fillStyle='rgba(0,0,0,0.6)';for(const [x,y,ww,hh] of L)U.fillRect(x+1,y+1,ww,hh);U.fillStyle='#e8e0c8';for(const [x,y,ww,hh] of L)U.fillRect(x,y,ww,hh);U.fillRect(cx,cy,1,1);
   if(P.reloadT>0){const t=1-P.reloadT/P.reloadTot;for(let i=0;i<24*t;i++){const an=-Math.PI/2+i/24*Math.PI*2;U.fillRect(Math.round(cx+Math.cos(an)*14),Math.round(cy+Math.sin(an)*14),1,1);}}}
 function drawHitmark(){if(hitMark<=0)return;const cx=RW/2,cy=RH/2;U.fillStyle=hitMark>0.25?'#ff3020':'#fff';for(let i=3;i<7;i++){U.fillRect(cx-i,cy-i,1,1);U.fillRect(cx+i,cy-i,1,1);U.fillRect(cx-i,cy+i,1,1);U.fillRect(cx+i,cy+i,1,1);}}
+function drawStageUI(){const r=SG.cur;if(r){const y=RH-HUDH-6,a=clamp(r.dur-r.t,0,0.5)*2;U.fillStyle=`rgba(0,0,0,${0.6*a})`;U.fillRect(0,y-10,RW,13);U.globalAlpha=a;smallText(r.who+': '+r.text,RW/2,y,RC[r.who]||'#fff','center',8);U.globalAlpha=1;}
+  if(SG.bar!=null){const w=90,x=RW/2-w/2,y=RH/2+34;U.fillStyle='rgba(0,0,0,0.6)';U.fillRect(x-1,y-1,w+2,8);U.fillStyle='#d8b040';U.fillRect(x,y,w*SG.bar,6);smallText(SG.barT||'',RW/2,y-4,'#fff','center',7);}}
 function drawHUD(){
   const y0=RH-HUDH;U.drawImage(hudTex,0,y0);const it=inst(),w=GUNS[it.id];
   bigText(String(it.mag),36,y0+23,'#c8231a',18);smallText('/'+it.res,70,y0+22,'#c8b080');smallText(w.rocket?'ROCKETS':w.pellets?'SHELLS':'AMMO',50,y0+31,'#9c8c70','center',7);
@@ -890,7 +895,8 @@ function drawUI(){
   if(hurtFlash>0){U.fillStyle=`rgba(160,0,0,${hurtFlash*0.5})`;U.fillRect(0,0,RW,RH);}
   if(P.alive&&P.hp<35){U.fillStyle=`rgba(90,0,0,${(0.35-P.hp/100)*(0.6+Math.sin(T*6)*0.3)})`;U.fillRect(0,0,RW,RH);}
   drawMarkers();drawDmg();if(P.alive){drawCrosshair();drawHitmark();}
-  MS.objectives().forEach((o,i)=>smallText((o.d?'[X] ':'[ ] ')+o.t,5,12+i*9,o.d?'#8f8':'#f0e0b0','left',7));
+  MS.objectives().filter(o=>!o.h).slice(-3).forEach((o,i)=>smallText((o.d?'[X] ':'[ ] ')+o.t,5,12+i*9,o.d?'#8f8':'#f0e0b0','left',7));
+  drawStageUI();
   msgs.forEach((m,i)=>smallText(m.t,RW/2+26,16+i*11,`rgba(240,224,180,${clamp(m.life,0,1)})`,'center',9));
   drawHUD();
   if(state==='pause')overlay('PAUSED',['','CLICK TO RESUME','[B] ABANDON MISSION']);
@@ -1131,7 +1137,7 @@ function buildSnipe(){const F=MS.f;
   SRows.forEach(rz=>SXs.forEach((x,i)=>{if(Math.random()<0.2)return;house(x+R(-3,3),rz,R(9,12),8,{h:R(3.6,4.2)});}));
   for(let i=0;i<8;i++){const x=R(-80,80),z=R(-60,66);if(SRows.some(r=>Math.abs(z-r)<7))continue;addBox(R(5,9),1.1,0.7,x,getH(x,z)-0.2,z,MAT.stone,{kind:'concrete'});}
   for(let t=0,n=0;t<400&&n<30;t++){const x=R(-84,84),z=R(-60,66);if(SRows.some(r=>Math.abs(z-r)<8)||Math.abs(z-78)<4)continue;tree(x,z);n++;}
-  F.fires=[[-20,22],[30,-12]];F.fires.forEach(([x,z])=>fireBarrel(x,z,false));
+  F.fires=[[-20,22],[30,-12]];F.fires.forEach(([x,z])=>fireBarrel(x,z,false));F.radio=fuelDump(-52,26);
   addBox(3.6,0.9,0.7,0,getH(0,108)-0.2,108,MAT.sandbag,{kind:'sandbag',sc:1});addBox(0.7,0.9,2,-1.9,getH(-2,109)-0.2,109,MAT.sandbag,{kind:'sandbag',sc:1});addBox(0.7,0.9,2,1.9,getH(2,109)-0.2,109,MAT.sandbag,{kind:'sandbag',sc:1});}
 function spawnSnipe(){const G=(k,x,z,o={})=>spawnUnit('de',k,x,z,Object.assign({alert:false,sus:0,seed:R(0,6),baseA:R(-0.6,0.6),mobile:true},o));
   const streets=[58,22,-12,-46];
@@ -1141,57 +1147,140 @@ function spawnSnipe(){const G=(k,x,z,o={})=>spawnUnit('de',k,x,z,Object.assign({
   for(const [x,z] of [[-6,112],[6,111],[0,118]])spawnCrate(x,z,'ammo');spawnCrate(10,113,'med');
   msg('NORMANDY, 9 JUNE - OVERWATCH',5);msg('GOLD-TINTED OFFICERS ARE THE TARGETS. KILL ALL 5.',6);msg('RMB SCOPE, SHIFT STEADIES. SHOTS NEARBY WAKE THE VILLAGE.',7);}
 
+
+// ---------------------------------------------------------------- STAGE ENGINE (chained story objectives)
+const RC={HQ:'#8fd0ff',CAPT:'#ffd070',SGT:'#a0e090',PVT:'#f0a0a0',PILOT:'#c0b0ff',NAVY:'#8fd0ff'};
+function radio(who,text){SG.rad.push({who,text,t:0,dur:2.4+text.length*0.05});}
+const lab=s=>typeof s.label==='function'?s.label(s):s.label;
+const near=(x,z,r)=>Math.hypot(P.x-x,P.z-z)<r;
+const pt=(x,z,dy=3.5)=>new V3(x,Math.max(getH(x,z),WL)+dy,z);
+const deZ=(a,b)=>units.filter(u=>u.team==='de'&&u.kind!=='bmg'&&!u.dead&&u.z>=a&&u.z<=b);
+function wave(n,cx,cz,sp,o={}){const g=[];for(let i=0;i<n;i++){const u=spawnUnit('de',i===0&&o.officer?'rifle':germanKind(),clamp(cx+R(-sp,sp),-80,80),cz+R(-sp*0.4,sp*0.4),{mobile:true,alert:true});if(i===0&&o.officer){u.officer=true;u.spr.material.color.set(0xffd860);}g.push(u);}return g;}
+function barrage(x,z,n,sp,gap=0.45){for(let i=0;i<n;i++)shells.push({x:x+R(-sp,sp),z:z+R(-sp,sp),t:1.3+i*gap});sfx.whistle(0.8);}
+function goTo(base,x,z,r,o={}){return Object.assign({base,label:base,test:()=>near(x,z,r),mark:()=>[pt(x,z,4)]},o);}
+function killAll(base,get,o={}){let g=[];return Object.assign({base,label:()=>`${base} ${g.filter(u=>u.dead).length}/${g.length}`,test:()=>g.every(u=>u.dead),mark:()=>g.filter(u=>!u.dead).slice(0,8).map(u=>new V3(u.x,u.y+2.7,u.z))},o,{init:()=>{g=get();if(o.init)o.init();}});}
+function destroyT(base,get,o={}){let g=[];return Object.assign({base,label:()=>`${base} ${g.filter(t=>t.destroyed).length}/${g.length}`,test:()=>g.every(t=>t.destroyed),mark:()=>g.filter(t=>!t.destroyed).map(t=>new V3(t.x,t.y+3,t.z))},o,{init:()=>{g=get();if(o.init)o.init();}});}
+// stand in a zone for secs; waves arrive on a timer
+function holdZone(base,x,z,r,secs,o={}){return Object.assign({base,radio:o.radio,announce:o.announce,label:s=>near(x,z,r)?`${base} ${Math.max(0,Math.ceil(secs-SG.prog))}s`:`${base} - RETURN TO THE ZONE`,
+  init:s=>{s.wt=o.firstWave??4;},
+  tick:(s,dt)=>{if(near(x,z,r))SG.prog+=dt;else SG.prog=Math.max(0,SG.prog-dt*0.4);SG.bar=SG.prog/secs;SG.barT=o.barText||'';
+    s.wt-=dt;if(s.wt<=0&&SG.prog<secs-5){s.wt=o.every||12;if(o.wave)o.wave(s);}if(o.each)o.each(s,dt);},
+  test:()=>SG.prog>=secs,done:s=>{SG.bar=null;o.done&&o.done(s);},mark:()=>[pt(x,z,4)]},o.s||{});}
+function plantAt(base,x,z,r,secs,o={}){return holdZone(base,x,z,r,secs,Object.assign({wave:null,barText:o.barText||'WORKING...'},o));}
+function waitFor(base,secs){return {base,label:base,test:()=>SG.st>=secs,mark:()=>[]};}
+function stageTick(dt){const S=MS.stages;if(!S)return;
+  if(!SG.cur&&SG.rad.length){SG.cur=SG.rad.shift();sfx.radio();}
+  if(SG.cur){SG.cur.t+=dt;if(SG.cur.t>=SG.cur.dur)SG.cur=null;}
+  if(SG.i>=S.length)return;const s=S[SG.i];
+  if(SG.begun!==SG.i){SG.begun=SG.i;SG.st=0;SG.prog=0;SG.bar=null;if(s.init)s.init(s);(s.radio||[]).forEach(r=>radio(r[0],r[1]));if(SG.i>0||s.announce)msg('OBJECTIVE: '+s.base,3.5);}
+  SG.st+=dt;if(s.tick)s.tick(s,dt);
+  if(s.test(s)){if(s.done)s.done(s);SG.i++;SG.bar=null;sfx.done();if(SG.i<S.length){msg('OBJECTIVE COMPLETE',2.5);P.hp=Math.min(100,P.hp+(P.hp<70?30:10));P.nades=Math.min(6,P.nades+1);}}}
+
 // ---------------------------------------------------------------- campaign table
 const MISSIONS=[
   {id:'omaha',name:'OMAHA BEACH',loc:'DOG GREEN SECTOR - 6 JUNE 1944, 06:31',par:600,
    brief:['H-Hour. The first waves are pinned down at the seawall.','Three bunker MGs on the bluff cover the whole beach.','Get off the sand, work up the bluff and silence them.','Shoot through the slits, or put a grenade or rocket inside.'],
-   objs:['SILENCE ALL 3 BUNKER MACHINE GUNS'],
+   objs:['LAND, CROSS THE BEACH, CLEAR THE MG NESTS','SILENCE THE BUNKERS, HOLD THE DRAW, FIRE THE FLARE'],
    atmos:{fog:0x8a918d,near:20,far:240,hemi:[0xc8ccd0,0x4a4438,2.0],sun:[0xffe8cc,1.9],sunPos:[-50,70,40],zen:0x56626a,cL:0xb4b6b0,cD:0x4a5054,cover:0.42,water:true},
    navy:{x0:-70,x1:70,z0:-90,z1:-50},height:hgtOmaha,paint:paintOmaha,craters:cratersOmaha,build:buildOmaha,spawn:spawnOmaha,start:{x:0,z:97,yaw:0},arty:true,waves:true,reinf:true,
    objectives(){const n=bunkers.filter(b=>b.silenced).length;return[{t:`SILENCE BUNKER MGs ${n}/3`,d:n===3}];},
    markers(){return bunkers.filter(b=>!b.silenced).map(b=>({p:b.slit.clone().setY(b.slit.y+3.5)}));},
    star3:{text:'FINISH WITH OVER 40% HEALTH',test:()=>P.hp>40},winMsg:'BEACHHEAD SECURED',
+   stages:[
+    goTo('GET OFF THE WATER',0,52,14,{announce:true,radio:[['CAPT','Ramp is down! Get out of the water, MOVE MOVE!'],['SGT','The 88s are zeroed on the surf. Keep moving!']]}),
+    goTo('TAKE COVER BEHIND THE WRECKED TANK',28,12,9,{radio:[['PVT','Medic! I need a medic over here!'],['SGT','Do not stop on the sand. Tank hull, then the wall!']]}),
+    goTo('REACH THE SEAWALL',0,-36,11,{radio:[['HQ','Dog Green, report. The seawall is your only cover.']]}),
+    killAll('CLEAR THE MG NESTS ON THE SLOPE',()=>units.filter(u=>u.kind==='mg'&&!u.dead),{radio:[['CAPT','MG nests on the slope are shredding the beach. Take them out!']]}),
+    {base:'SILENCE THE BUNKER MGs',label:()=>`SILENCE THE BUNKER MGs ${bunkers.filter(b=>b.silenced).length}/3`,test:()=>bunkers.every(b=>b.silenced),mark:()=>bunkers.filter(b=>!b.silenced).map(b=>b.slit.clone().setY(b.slit.y+3.5)),
+     radio:[['CAPT','Three bunkers cover the whole draw. Shoot the slits or grenade them!'],['SGT','Rockets and grenades work best. Get close.']]},
+    holdZone('HOLD THE DRAW',0,-78,24,45,{every:11,firstWave:3,barText:'HOLDING THE DRAW',wave:()=>wave(4,R(-40,40),-128,40,{officer:Math.random()<0.4}),
+     radio:[['HQ','Bunkers are quiet. Panzergrenadiers are counterattacking from the village!'],['SGT','Hold the draw until the armor lands!']]}),
+    goTo('FIRE THE SIGNAL FLARE AT THE EXIT',0,-118,9,{init:()=>{emitters.push({x:0,y:getH(0,-118)+1,z:-118,t:0,rate:0.2,fire:true});addLight(0,getH(0,-118)+3,-118,0xff4030,30,40);},radio:[['HQ','Counterattack broken. Pop the flare and mark the exit for the Shermans.']]}),
+   ],
    thumb(g,x,y,w,h){g.fillStyle='#6b7a82';g.fillRect(x,y,w,h*0.45);g.fillStyle='#4e6a74';g.fillRect(x,y+h*0.45,w,h*0.15);g.fillStyle='#a89066';g.fillRect(x,y+h*0.6,w,h*0.4);
      g.fillStyle='#4a5a34';g.fillRect(x,y+h*0.32,w,h*0.13);g.fillStyle='#444';for(const bx of [0.2,0.5,0.78])g.fillRect(x+w*bx,y+h*0.28,14,6);}},
   {id:'hedge',name:'HEDGEROW COUNTRY',loc:'NORMANDY BOCAGE - 8 JUNE 1944, 10:15',par:660,
    brief:['The beachhead is held, but the bocage is a killing ground.','Every field is walled by hedgerows the Germans have fortified.','They ambush at the gaps. Use grenades and the shotgun well.','Destroy the fuel dumps and take out the MG42 teams.'],
-   objs:['DESTROY BOTH FUEL DUMPS','SILENCE ALL 3 MG42 POSITIONS'],
+   objs:['BREAK THROUGH THE HEDGEROWS, BURN THE BARN','REPEL THE COUNTERATTACK, TAKE THE FARM, SIGNAL THE ROAD'],
    atmos:{fog:0xa6b2b4,near:28,far:200,hemi:[0xd6e2ea,0x5a5a3a,2.1],sun:[0xfff0d0,2.2],sunPos:[40,80,30],zen:0x5e86a8,cL:0xdfe6ea,cD:0x8e9aa4,cover:0.5,gun:2.3},
    aggr:0.55,acc:0.7,height:hgtFields,pads:[{x:-42,z:-8,w:16,d:12},{x:-30,z:-100,w:12,d:10},{x:0,z:-108,w:20,d:13}],paint:paintFields,craters:cratersFields,build:buildHedge,spawn:spawnHedge,start:{x:laneX(150),z:150,yaw:0},squad:true,
    objectives(){const d=targets.filter(t=>t.destroyed).length,mg=units.filter(u=>u.kind==='mg'&&u.dead).length,tot=units.filter(u=>u.kind==='mg').length;
      return[{t:`DESTROY FUEL DUMPS ${d}/2`,d:d===2},{t:`SILENCE MG42 POSITIONS ${mg}/${tot}`,d:mg===tot}];},
    markers(){return targets.filter(t=>!t.destroyed).map(t=>({p:new V3(t.x,t.y+3,t.z)}));},
    star3:{text:'5 OR MORE HEADSHOTS',test:()=>stats.heads>=5},winMsg:'THE HEDGEROWS ARE CLEAR',
+   stages:[
+    goTo('ADVANCE TO THE FIRST HEDGEROW',laneX(100),100,12,{announce:true,radio:[['SGT','Welcome to the bocage, boys. Hedges stop bullets, not grenades.'],['HQ','Recon reports MG42s dug in along the hedgerows. Advance and clear.']]}),
+    killAll('CLEAR THE AMBUSH IN THE FIRST FIELDS',()=>deZ(30,125),{radio:[['SGT','Contact front! Germans in the hedge!']]}),
+    goTo('FIGHT YOUR WAY TO THE BARN',-30,-6,14,{radio:[['CAPT','Intel marks a fuel barn on the west edge. Move up and burn it.']]}),
+    destroyT('BURN THE FUEL BARN',()=>[targets[0]],{radio:[['SGT','Shoot the barrels. Stand clear when it goes!']]}),
+    killAll('SILENCE THE CROSSROADS MG42',()=>units.filter(u=>u.kind==='mg'&&!u.dead&&u.z<0&&u.z>-60),{radio:[['PVT','MG42 at the crossroads! Get down!'],['SGT','Flank it. Use the hedge gaps.']]}),
+    killAll('REPEL THE COUNTERATTACK',()=>wave(8,0,-60,50,{officer:true}),{radio:[['HQ','Heavy movement from the farm. They are counterattacking!'],['SGT','Take cover and make every shot count!']]}),
+    killAll('CLEAR THE FARMHOUSE',()=>deZ(-135,-78),{radio:[['HQ','The farmhouse is the German command post. Clear it. Watch for a sniper.']]}),
+    destroyT('DESTROY THE FUEL CACHE',()=>[targets[1]],{radio:[['CAPT','Last fuel cache is behind the farm. Burn it and the Panzers go nowhere.']]}),
+    goTo('SIGNAL THE CONVOY AT THE ROAD',laneX(-120),-120,9,{radio:[['HQ','Fuel is burning. Signal the convoy and we will roll through!']]}),
+   ],
    thumb(g,x,y,w,h){g.fillStyle='#8db0c8';g.fillRect(x,y,w,h*0.4);g.fillStyle='#6c8c3c';g.fillRect(x,y+h*0.4,w,h*0.6);g.fillStyle='#3a5a24';for(let i=0;i<4;i++)g.fillRect(x,y+h*(0.45+i*0.14),w,5+i*2);g.fillStyle='#8a7a5a';g.fillRect(x+w*0.4,y+h*0.4,8,h*0.6);}},
   {id:'night',name:'NIGHT RAID',loc:'SAINTE-MERE AREA - 5 JUNE 1944, 23:40',par:600,
    brief:['You dropped wide of the zone. Alone, behind enemy lines.','Command wants the village fuel stores burned before dawn.','Stay in the dark, crouch to stay hidden, and use the silenced pistol.','[F] silently knifes an unaware guard. Loud shots wake the village.'],
-   objs:['DESTROY 3 FUEL DUMPS','REACH THE EXTRACTION POINT'],
+   objs:['INFILTRATE, BURN THE FUEL STORES','STEAL THE ORDERS - THEN ESCAPE'],
    atmos:{fog:0x101a2a,near:6,far:130,hemi:[0x8aa0d0,0x262c3a,1.7],sun:[0xa8bcf0,1.2],sunPos:[-40,70,-30],zen:0x070c18,cL:0x2c3650,cD:0x121a2a,cover:0.62,stars:1,night:true,gun:1.6,dith:0.06},
-   aggr:0.65,acc:0.75,height:hgtNight,paint:paintFields,craters:cratersFields,build:buildNight,spawn:spawnNight,tick:tickNight,start:{x:-20,z:170,yaw:0},silPistol:true,vis:1,lane:z=>-20+Math.sin(z*0.03)*8,
+   aggr:0.65,acc:0.75,height:hgtNight,paint:paintFields,craters:cratersFields,build:buildNight,spawn:spawnNight,start:{x:-20,z:170,yaw:0},silPistol:true,vis:1,lane:z=>-20+Math.sin(z*0.03)*8,
    objectives(){const d=targets.filter(t=>t.destroyed).length;return[{t:`DESTROY FUEL DUMPS ${d}/3`,d:d===3},{t:'REACH THE EXTRACTION POINT',d:!!MS.f.reached}];},
    markers(){if(MS.f.ext&&!MS.f.reached)return[{p:new V3(EXTRACT.x,getH(EXTRACT.x,EXTRACT.z)+4,EXTRACT.z)}];return targets.filter(t=>!t.destroyed).map(t=>({p:new V3(t.x,t.y+3,t.z)}));},
-   star3:{text:'NEVER SPOTTED',test:()=>stats.spotted===0},winMsg:'EXTRACTION COMPLETE',
+   star3:{text:'NO ALARM BEFORE THE CHURCH',test:()=>(SG.pre??stats.spotted)===0},winMsg:'EXTRACTION COMPLETE',
+   stages:[
+    goTo('SLIP INTO THE VILLAGE',-20,80,14,{announce:true,radio:[['HQ','You dropped wide, Sergeant. The fuel stores in this village feed a whole Panzer division.'],['HQ','Stay in the shadows. Crouch to stay hidden. Silenced pistol only.']]}),
+    goTo('REACH THE SQUARE',-26,-2,12,{radio:[['HQ','Patrols on the streets. Press F to knife a guard from behind.']]}),
+    destroyT('BURN THE WEST FUEL STORE',()=>[targets[0]],{radio:[['HQ','Fuel store on your left. Shoot the barrels, then slip away.']]}),
+    destroyT('BURN THE EAST FUEL STORE',()=>[targets[1]],{radio:[['HQ','One down. The next store is east of the church.']]}),
+    plantAt('STEAL THE ORDERS FROM THE CHURCH',0,-56,5,5,{barText:'SEARCHING THE OFFICE...',radio:[['HQ','The commander keeps the counterattack plan in the church. Get inside and take it.']],
+     done:()=>{SG.pre=stats.spotted;for(const u of units)if(u.team==='de'&&!u.dead&&u.kind!=='bmg'&&!u.alert){u.alert=true;u.mobile=true;}msg('THE BELL RINGS - THE VILLAGE IS AWAKE!',4);for(let i=0;i<5;i++)tn(1.2,880-i*8,860-i*8,0.2,i*0.5);radio('HQ','Orders secured but the bell is ringing! Burn the last store and run!');}}),
+    destroyT('BURN THE LAST FUEL STORE',()=>[targets[2]],{init:()=>{wave(4,-20,-135,30);},radio:[['SGT','They are everywhere! Last store is south of the church!']]}),
+    goTo('REACH THE EXTRACTION BEACON',EXTRACT.x,EXTRACT.z,EXTRACT.r,{init:()=>{emitters.push({x:EXTRACT.x,y:getH(EXTRACT.x,EXTRACT.z)+1,z:EXTRACT.z,t:0,rate:0.2,fire:true});addLight(EXTRACT.x,getH(EXTRACT.x,EXTRACT.z)+3,EXTRACT.z,0x60ff90,30,40);wave(5,20,-100,30);},radio:[['PILOT','Beacon lit. Dakota inbound - make the landing zone!']]}),
+   ],
    thumb(g,x,y,w,h){g.fillStyle='#050810';g.fillRect(x,y,w,h);g.fillStyle='#fff';for(let i=0;i<22;i++)g.fillRect(x+(i*37)%w,y+(i*17)%(h*0.4),1,1);g.fillStyle='#10161e';g.fillRect(x,y+h*0.62,w,h*0.38);
      g.fillStyle='#1c2430';g.fillRect(x+w*0.2,y+h*0.5,18,h*0.12);g.fillRect(x+w*0.6,y+h*0.45,12,h*0.17);g.fillStyle='#e87a2a';g.fillRect(x+w*0.45,y+h*0.58,3,4);}},
   {id:'hoc',name:'POINTE DU HOC',loc:'NORMANDY COAST - 6 JUNE 1944, 07:10',par:720,
    brief:['Rangers must scale a 30 metre cliff to reach the German guns.','Those guns can shell both invasion beaches. They have to go.','Fight up the slope, then destroy all three artillery pieces.','Grenades and bazooka rockets wreck a gun in one hit.'],
-   objs:['DESTROY ALL 3 ARTILLERY GUNS'],
+   objs:['CLIMB THE CLIFF, CLEAR THE TOP','DESTROY ALL 3 GUNS, REPEL THE COUNTERATTACK'],
    atmos:{fog:0x93989a,near:22,far:230,hemi:[0xc8ccd0,0x4a4438,2.0],sun:[0xffe0c0,1.8],sunPos:[-40,60,50],zen:0x4e5c6a,cL:0xaeb0aa,cD:0x474c52,cover:0.4,water:true},
    aggr:0.7,acc:0.8,navy:{x0:-60,x1:60,z0:-105,z1:-60},height:hgtCliff,paint:paintCliff,craters:cratersCliff,build:buildCliff,spawn:spawnCliff,start:{x:0,z:70,yaw:0},squad:true,
    objectives(){const d=targets.filter(t=>t.destroyed).length;return[{t:`DESTROY ARTILLERY GUNS ${d}/3`,d:d===3}];},
    markers(){return targets.filter(t=>!t.destroyed).map(t=>({p:new V3(t.x,t.y+3,t.z)}));},
    star3:{text:'FINISH WITH OVER 40% HEALTH',test:()=>P.hp>40},winMsg:'THE GUNS ARE SILENCED',
+   stages:[
+    goTo('WADE ASHORE',0,32,12,{announce:true,init:()=>barrage(0,10,4,20),radio:[['CAPT','Rangers, lead the way! The cliff is a hundred feet. Get to the base!'],['SGT','Grappling hooks are firing! They are dropping grenades down!']]}),
+    goTo('CLIMB THE CLIFF',0,-14,9,{init:()=>{wave(5,0,-25,30);},radio:[['SGT','Up the ropes! Germans are cutting them from the top!'],['PVT','Grenades! Grenades from above!']]}),
+    killAll('CLEAR THE CLIFFTOP',()=>deZ(-62,-10),{radio:[['CAPT','Clear the top before the rest of the company gets cut up!']]}),
+    destroyT('DESTROY THE WEST GUN',()=>[MS.f.guns[0]],{radio:[['HQ','Three 155s can reach both invasion beaches. Knock them out.'],['SGT','Grenades and rockets wreck a gun in one hit.']]}),
+    destroyT('DESTROY THE EAST GUN',()=>[MS.f.guns[2]],{radio:[['HQ','One gun silent. The next is east. Smoke is hiding it from the ships.']]}),
+    plantAt('SIGNAL THE DESTROYER FOR FIRE SUPPORT',0,-66,7,8,{barText:'CALLING IN NAVAL FIRE...',every:10,wave:()=>wave(4,R(-30,30),-118,30),radio:[['NAVY','USS Satterlee on station. We need that center gun painted. Hold your position!']],
+     done:()=>{const g=MS.f.guns[1];barrage(g.x,g.z,4,1.2,0.5);radio('NAVY','Shot out! Danger close, get down!');}}),
+    destroyT('DESTROY THE CENTER GUN',()=>[MS.f.guns[1]],{tick:()=>{const g=MS.f.guns[1];if(SG.st>9&&!g.destroyed)explode(new V3(g.x,g.y+0.5,g.z),{r:9,dmg:300,src:'boom'});}}),
+    killAll('REPEL THE COUNTERATTACK',()=>wave(9,0,-115,50,{officer:true}),{radio:[['SGT','Last stand, boys! They are throwing everything at us!']]}),
+   ],
    thumb(g,x,y,w,h){g.fillStyle='#6a747c';g.fillRect(x,y,w,h*0.45);g.fillStyle='#4e6a74';g.fillRect(x,y+h*0.8,w,h*0.2);g.fillStyle='#6a6050';g.beginPath();g.moveTo(x,y+h*0.8);g.lineTo(x+w*0.3,y+h*0.25);g.lineTo(x+w,y+h*0.25);g.lineTo(x+w,y+h*0.8);g.fill();g.fillStyle='#444';g.fillRect(x+w*0.55,y+h*0.2,8,5);}},
   {id:'snipe',name:'OVERWATCH',loc:'NORMANDY VILLAGE - 9 JUNE 1944, 14:00',par:600,
    brief:['A German command group is meeting in the village below.','You have a scoped Springfield and a hill overlooking it.','Pick off the five officers, marked in gold. Headshots kill outright.','Shots near the others wake them up. They will come for you.'],
-   objs:['ELIMINATE ALL 5 OFFICERS'],forceGun:'springfield',
+   objs:['ELIMINATE ALL 5 OFFICERS, KILL THEIR RADIO','HOLD THE HILL, THEN FALL BACK'],forceGun:'springfield',
    atmos:{fog:0xb4bec0,near:60,far:320,hemi:[0xd6e2ea,0x5a5a3a,2.1],sun:[0xfff0d0,2.3],sunPos:[40,80,30],zen:0x5e8ab0,cL:0xe6ecf0,cD:0x98a4ae,cover:0.5,gun:2.3},
    aggr:0.8,acc:0.9,chase:300,hearKills:22,height:hgtSnipe,paint:paintFields,craters:cratersFields,build:buildSnipe,spawn:spawnSnipe,start:{x:0,z:112,yaw:0},lane:z=>Math.sin(z*0.02)*10,
    objectives(){const o=units.filter(u=>u.officer),d=o.filter(u=>u.dead).length;return[{t:`ELIMINATE OFFICERS ${d}/${o.length}`,d:d===o.length}];},
    markers(){return units.filter(u=>u.officer&&!u.dead).map(u=>({p:new V3(u.x,u.y+2.7,u.z)}));},
    star3:{text:'ACCURACY ABOVE 40%',test:()=>stats.shots>0&&stats.hits/stats.shots>0.4},winMsg:'TARGETS ELIMINATED',
+   stages:[
+    {base:'SCOPE IN ON THE VILLAGE (HOLD RMB)',label:'SCOPE IN ON THE VILLAGE (HOLD RMB)',announce:true,test:()=>P.ads>0.85,mark:()=>[],radio:[['HQ','Hawk, this is Overwatch. The village below is a German command post. Scope in.'],['HQ','Gold braid marks the officers. Headshots drop them outright.']]},
+    killAll('ELIMINATE THE NEAREST TWO OFFICERS',()=>units.filter(u=>u.officer).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z)).slice(0,2),{radio:[['HQ','Take the two nearest. Shift steadies your aim. You may need to move for a clear line.']]}),
+    destroyT('DESTROY THEIR RADIO CACHE',()=>[MS.f.radio],{radio:[['HQ','They are calling for armor. Hit the radio cache before they finish the call!']]}),
+    killAll('ELIMINATE THE REMAINING OFFICERS',()=>units.filter(u=>u.officer&&!u.dead),{radio:[['HQ','Radio is dead. Finish the command group.']]}),
+    holdZone('HOLD THE HILL',0,112,20,40,{every:12,firstWave:2,barText:'HOLDING THE HILL',wave:()=>wave(4,R(-50,50),40,30),radio:[['HQ','Hawk, you have company. The whole village is coming up the hill!']]}),
+    goTo('FALL BACK TO THE TREELINE',0,160,10,{radio:[['HQ','Extraction is at the treeline. Move!']]}),
+   ],
    thumb(g,x,y,w,h){g.fillStyle='#8db0c8';g.fillRect(x,y,w,h*0.4);g.fillStyle='#6c8c3c';g.fillRect(x,y+h*0.4,w,h*0.6);g.fillStyle='#8a7a5a';g.fillRect(x+w*0.2,y+h*0.5,12,8);g.fillRect(x+w*0.6,y+h*0.55,10,7);g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.arc(x+w/2,y+h*0.5,16,0,6.3);g.stroke();g.fillStyle='#000';g.fillRect(x+w/2-16,y+h*0.5,32,1);g.fillRect(x+w/2,y+h*0.5-16,1,32);}},
 ];
+for(const m of MISSIONS)if(m.stages){m.objectives=()=>m.stages.map((s,i)=>({t:lab(s),d:i<SG.i,h:i>SG.i}));
+  m.markers=()=>{const s=m.stages[SG.i];return s&&s.mark?s.mark(s).map(p=>({p})):[];};
+  const old=m.tick;m.tick=dt=>{stageTick(dt);if(old)old(dt);};}
 MS=MISSIONS[0];
 // progress
 let SAVE={stars:{}};try{SAVE=Object.assign(SAVE,JSON.parse(localStorage.getItem('omaha44')||'{}'));}catch(e){}
@@ -1242,7 +1331,7 @@ function frame(now){const raw=Math.min(0.05,(now-last)/1000);last=now;slowT-=raw
   else if(state!=='pause')update(dt);
   ambient(dt);poseGun(dt);render();drawUI();requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
-window.__game={traceWorld,P,get units(){return units},bunkers,cam,playerShoot,stats:()=>stats,explode,V3,update,poseGun,render,drawUI,GUNS,ICONS,get drops(){return drops},
+window.__game={get SG(){return SG},lab,destroyTarget,traceWorld,P,get units(){return units},bunkers,cam,playerShoot,stats:()=>stats,explode,V3,update,poseGun,render,drawUI,GUNS,ICONS,get drops(){return drops},
   get state(){return state},set state(v){state=v},deploy,MISSIONS,selectMission,previewMission,get MS(){return MS},targets,get emitters(){return emitters},SAVE,get endInfo(){return endInfo},checkWin,views,gunRT,gunScene,gunCam,renderer,setSel:i=>loadSel=i,onKey,ART,postMat};
 </script>
 </body>
