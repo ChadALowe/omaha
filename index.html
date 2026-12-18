@@ -1734,6 +1734,107 @@ const STG_BAST=[
   {base:'RELIEF',label:'RELIEF',init:()=>bastEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
 ];
 
+// ---------------------------------------------------------------- ACT IV-13. THE BRIDGE (Remagen)
+function hgtBridge(x,z){let bank=1.5+(vnoise(x*0.05,z*0.05)-0.5)*0.8;const r=clamp((20-Math.abs(z+36))/6,0,1);let h=lerp(bank,-3.5,sstep(r));h+=sstep(clamp((-72-z)/40,0,1))*9;const ax=Math.abs(x);if(ax>78)h+=Math.pow(ax-78,1.3)*0.9;return h;}
+function paintBridge(wx,wz,h,p,n,b){const q=vnoise(wx*0.07,wz*0.07);let r=q>0.5?HP.grass2:HP.grass,k=0.3+p*0.3;if(h<WL){r=RP.sub;k=0.3+p*0.3;}else if(h<WL+0.4){r=RP.wet;k=0.4+p*0.2;}else if(Math.abs(wx)<5&&(wz>-16||wz<-56)){r=PAR.c;k=0.35+p*0.25;}TP.r=r;TP.k=k;}
+function buildBridge(){const F=MS.f;F.fin=false;
+  F.br=makeBridge(0,-14,-58,1.5,8);
+  for(const x of [-6,6])addBox(3,11,3,x,1.5,-13,MAT.stone,{kind:'concrete',sc:1});
+  F.tower=towerTarget(-7,-60,9,'MG TOWER');towerTarget(7,-60,9,'MG TOWER').label='MG TOWER';F.tower2=targets[targets.length-1];
+  for(const [x,z,w,d] of [[-30,30,10,8],[-12,18,9,8],[16,26,10,8],[34,12,8,8],[-40,-6,8,8],[-28,-86,9,8],[24,-92,10,8]])house(x,z,w,d,{h:4.5});
+  for(const [x,z] of [[-3,40],[6,28],[-6,14],[3,2],[-12,-6],[12,-8],[0,-70],[-6,-84],[8,-100]])addBox(5,1.2,1,x,getH(x,z),z,MAT.sandbag,{kind:'sandbag',sc:1});
+  for(let t=0,n=0;t<400&&n<40;t++){const x=R(-80,80),z=R(-140,100);if(Math.abs(z+36)<26||Math.abs(x)<6)continue;tree(x,z);n++;}
+  fireBarrel(8,30,false);fireBarrel(-10,-76,false);F.wires=0;}
+function spawnBridge(){for(const [x,z] of [[-30,24],[-14,14],[16,20],[34,6],[-8,28],[24,34],[-38,-8],[8,-4],[-4,6]])gSpawn(germanKind(),x,z);gSpawn('mg',-12,18);
+  for(const [x,z] of [[-8,-24],[6,-30],[-2,-40],[4,-50]])gSpawn(germanKind(),x,z);
+  for(const [x,z] of [[-8,-68],[8,-72],[-14,-80],[14,-84],[0,-90],[-24,-92],[26,-96],[-6,-104],[10,-108],[0,-120]])gSpawn(germanKind(),x,z);gSpawn('mg',-8,-72);gSpawn('mg',8,-80);
+  for(let i=0;i<6;i++)spawnUnit('us','ally',R(-8,8),R(112,124),{state:'hold'});
+  for(const [x,z,t] of [[0,110,'ammo'],[4,80,'med'],[-4,50,'nade'],[0,8,'med'],[8,-66,'ammo'],[-6,-78,'nade'],[4,-100,'med'],[0,-70,'nade']])spawnCrate(x,z,t);
+  msg('REMAGEN, 7 MARCH 1945, 15:30 - THE LUDENDORFF BRIDGE',5);}
+function bridgeIntro(){cinematic([{d:6,from:[-10,3,130],to:[2,2.4,108],look:[0,6,-40],fov:62,mood:'calm',sub:'The last Rhine bridge still standing. The Germans are about to blow it.',who:'LT'}],()=>{});}
+function bridgeDud(){const F=MS.f;cinematic([{d:3,from:[8,5,8],look:[0,2,-30],fov:56,mood:'tense',sub:'They are blowing it! Get down!',who:'SGT',ev:()=>{for(let i=0;i<6;i++)after(i*0.25,()=>{spawnBoom(new V3(R(-3,3),R(-1,4),-20-i*6),R(10,16));sfx.boom(0.9);shake=2;dust(0,1,-20-i*6,4,10);});flash(0.5,'255,230,190');}},
+   {d:4,from:[6,6,0],to:[3,4,-6],look:[0,2,-45],fov:54,sub:'...It is still standing! The charges only half went off! GO, GO!',who:'SGT'}],()=>{setMood('battle');});}
+function bridgeEnd(){const F=MS.f;cinematic([{d:5,from:()=>[P.x+8,P.y+4,P.z+10],look:[0,3,-36],fov:60,mood:'triumph',sub:'The Ludendorff Bridge is ours. Eight thousand troops cross in a day.',who:'NARRATOR'},
+   {d:6,from:[16,12,10],to:[20,10,4],look:[0,2,-36],fov:58,shake:0.4,mood:'calm',sub:'Ten days later, weakened by the blasts, the bridge collapses into the Rhine.',who:'NARRATOR',ev:()=>{after(2,()=>collapse(F.br,{dir:[0,-1],seq:0.06}));}}],()=>{F.fin=true;});}
+function tickBridge(dt){const F=MS.f;if(F.fire&&!F.tower.destroyed){F.tf=(F.tf??1)-dt;if(F.tf<=0&&Math.hypot(P.x-F.tower.x,P.z-F.tower.z)<110){F.tf=0.14;addTracer(new V3(F.tower.x,F.tower.y+F.tower.h+1,F.tower.z),new V3(P.x+R(-3,3),P.y+1+R(-1,1),P.z+R(-3,3)),[1,0.8,0.4],150);if(Math.random()<0.08)hurtPlayer(5,{x:F.tower.x,y:F.tower.y,z:F.tower.z});}}}
+const STG_BRIDGE=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>bridgeIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  killAll('CLEAR THE TOWN',killZone(-8,60),{announce:true,radio:[['LT','Remagen is full of Germans. Clear it fast, the clock is ticking!']]}),
+  goTo('REACH THE BRIDGE',0,-6,10,{radio:[['LT','Engineers say the bridge is wired to blow. Cut the wires!']]}),
+  plantAt('CUT THE DEMOLITION WIRES',0,-12,6,7,{barText:'CUTTING WIRES...',every:9,firstWave:3,wave:()=>wave(3,-40,-6,8),radio:[['SGT','Wire cutters, quick! Cover him!']],done:()=>bridgeDud()}),
+  goTo('CROSS THE BRIDGE',0,-62,10,{radio:[['LT','Go go go! Run for the east bank!']],init:()=>{MS.f.fire=true;}}),
+  destroyT('DESTROY THE MG TOWERS',()=>MS.f.tower?[MS.f.tower,MS.f.tower2]:[],{radio:[['SGT','Towers are shredding the bridge! Grenade them!']],done:()=>{MS.f.fire=false;}}),
+  killAll('SECURE THE EAST BANK',killZone(-140,-62),{radio:[['LT','Dig them out of the hills!']],init:()=>{setMood('battle');}}),
+  holdZone('HOLD THE BRIDGEHEAD',0,-80,22,24,{every:9,firstWave:3,barText:'HOLDING THE BRIDGEHEAD',wave:()=>{wave(4,-70,-90,6);wave(4,70,-90,6);},radio:[['LT','Counterattack! Do not lose the bridge!']]}),
+  {base:'THE RHINE IS CROSSED',label:'THE RHINE IS CROSSED',init:()=>bridgeEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT IV-14. GOTTERDAMMERUNG
+function hgtGot(x,z){const ax=Math.abs(x);let h=2+(vnoise(x*0.04,z*0.04)-0.5)*3+(vnoise(x*0.12,z*0.12)-0.5)*0.6;h+=sstep(clamp((ax-26)/36,0,1))*34;h+=sstep(clamp((-108-z)/14,0,1))*28;return h;}
+function paintGot(wx,wz,h,p,n,b){TP.r=(h>26&&p>0.45)?RP.rock:(Math.abs(wx)<3&&p>0.6)?HP.dgr:SNOW;TP.k=0.5+p*0.3+(n-0.5)*0.1;}
+function buildGot(){const F=MS.f;F.fin=false;
+  for(let t=0,n=0;t<1500&&n<90;t++){const x=R(-60,60),z=R(-100,160);if(Math.abs(x)<6)continue;tree(x,z);n++;}
+  F.aa=[[-22,20],[24,-20],[-18,-64]].map(([x,z])=>{const t=gunPit(x,z);t.label='FLAK 88';return t;});
+  addBox(22,8,2,-17,getH(-17,-112)-0.5,-112,MAT.concrete,{kind:'concrete'});addBox(22,8,2,17,getH(17,-112)-0.5,-112,MAT.concrete,{kind:'concrete'});
+  F.gate=(()=>{capStart();addBox(12,7,2,0,getH(0,-112)-0.5,-112,MAT.dark,{kind:'concrete'});return{x:0,z:-112,y:getH(0,-112),w:12,d:2,h:7,parts:capEnd()};})();
+  F.fort=house(0,-134,26,16,{h:9});F.cmd=gunPit(0,-124);F.cmd.label='COMMAND BUNKER';F.cmd.hp=260;
+  for(const [x,z] of [[-8,70],[10,40],[-12,0],[10,-30],[-4,-80]])addBox(5,1.2,1,x,getH(x,z),z,MAT.sandbag,{kind:'sandbag',sc:1});
+  fireBarrel(0,-100,false);fireBarrel(6,-60,false);F.snow=true;}
+function spawnGot(){for(const [x,z] of [[-6,90],[8,80],[-14,70],[14,60],[0,52],[-10,36],[12,30]])gSpawn(germanKind(),x,z);gSpawn('mg',-22,22);
+  for(const [x,z] of [[-8,-8],[10,-14],[-12,-28],[14,-32],[0,-46],[-18,-22],[20,-18]])gSpawn(germanKind(),x,z);gSpawn('mg',24,-20);
+  for(const [x,z] of [[-6,-66],[8,-72],[-14,-80],[14,-88],[0,-96],[-18,-66],[20,-100]])gSpawn(germanKind(),x,z);
+  for(const [x,z] of [[-8,-118],[8,-120],[0,-128],[-6,-132],[10,-130]])gSpawn(germanKind(),x,z);
+  for(let i=0;i<5;i++)spawnUnit('us','ally',R(-6,6),R(138,150),{state:'hold'});
+  for(const [x,z,t] of [[0,130,'ammo'],[4,100,'med'],[-4,60,'nade'],[0,10,'ammo'],[4,-20,'med'],[-4,-60,'nade'],[0,-96,'med'],[6,-106,'ammo']])spawnCrate(x,z,t);
+  msg('BAVARIAN ALPS, 28 APRIL 1945 - THE ALPINE REDOUBT',5);}
+function tickGot(dt){const F=MS.f;if(F.snow)snowTick(dt,1);}
+function gotIntro(){cinematic([{d:6,from:[-10,6,170],to:[2,3,148],look:[0,18,-60],fov:66,mood:'calm',sub:'Hitler\'s last fortress. The mountains are the walls.',who:'COL'}],()=>{});}
+function gotAvalanche(){const F=MS.f;let tm=0;const wall=new THREE.Mesh(new THREE.BoxGeometry(70,10,8),new THREE.MeshLambertMaterial({color:0xf0f4f8}));wall.position.set(0,40,-170);LG.add(wall);
+  cinematic([{d:3,from:()=>[P.x+6,P.y+4,P.z+10],look:[0,6,-130],fov:58,mood:'tense',sub:'Charges set on the bunker! Everyone out - NOW!',who:'COL',ev:()=>{spawnBoom(new V3(0,3,-124),16);sfx.boom(1);flash(0.5,'255,230,190');}},
+   {d:7,from:[28,12,-60],to:[24,10,-70],look:[0,14,-140],fov:62,shake:0.9,ev:()=>{collapse(F.fort,{dir:[0,1],seq:0.04});addEnt(dt=>{tm+=dt;wall.position.z+=34*dt;wall.position.y-=8*dt;wall.scale.y=1+tm*0.3;wall.scale.z=1+tm*0.5;for(let i=0;i<4;i++)PS.smoke.add(R(-34,34),wall.position.y,wall.position.z+4,0,R(1,4),R(8,16),R(6,10),[0.95,0.96,1],0,1.4);return tm>7;});for(let i=0;i<8;i++)after(i*0.5,()=>{sfx.boom(0.6);shake=Math.max(shake,1);});}}],()=>{});}
+function gotEnd(){const F=MS.f;cinematic([{d:5,from:()=>[P.x,P.y+2,P.z+6],look:[0,16,-130],fov:64,mood:'triumph',sub:'The Redoubt is buried. There is no last stand.',who:'COL'},{d:4,from:()=>[P.x,P.y+2.2,P.z],look:[0,30,-40],fov:62,sub:'Berlin has fallen to the east. The war in Europe is ending.',who:'NARRATOR',mood:'calm'}],()=>{F.fin=true;});}
+const STG_GOT=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>gotIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  goTo('CLIMB TO THE MOUNTAIN PASS',0,50,12,{announce:true,radio:[['COL','Snow and ice. Watch for ambushes in the rocks.']]}),
+  killAll('CLEAR THE PASS',killZone(25,100),{radio:[['SGT','SS mountain troops! Take cover behind the rocks!']]}),
+  destroyT('DESTROY THE FLAK POSITIONS',()=>MS.f.aa,{radio:[['COL','Three 88s cover the pass. Knock them out!']],done:()=>{radio('COL','The pass is open. On to the fortress gate!');}}),
+  goTo('ADVANCE TO THE FORTRESS',0,-100,12,{radio:[['SGT','The gate is ahead. They have walled up the valley.']],init:()=>{setMood('battle');}}),
+  plantAt('BREACH THE FORTRESS GATE',0,-104,6,8,{barText:'PLACING CHARGES...',every:9,firstWave:3,wave:()=>wave(4,0,-124,16),radio:[['SGT','Charges on the gate! Cover me!']],done:()=>{collapse(MS.f.gate,{dir:[0,-1],seq:0.03});radio('SGT','Gate is down! Go in!');}}),
+  destroyT('DESTROY THE COMMAND BUNKER',()=>[MS.f.cmd],{radio:[['COL','Command bunker inside! Blow it!']],done:()=>gotAvalanche()}),
+  goTo('ESCAPE THE AVALANCHE',0,-70,12,{radio:[['COL','The mountain is coming down! Run back through the gate!']]}),
+  {base:'THE END OF THE REDOUBT',label:'THE END OF THE REDOUBT',init:()=>gotEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
+];
+// ---------------------------------------------------------------- ACT IV-15. TORGAU
+function hgtTorgau(x,z){let bank=1+(vnoise(x*0.05,z*0.05)-0.5)*0.7;const r=clamp((22-Math.abs(z+40))/6,0,1);let h=lerp(bank,-3.5,sstep(r));const ax=Math.abs(x);if(ax>82)h+=Math.pow(ax-82,1.3)*0.8;return h;}
+function paintTorgau(wx,wz,h,p,n,b){const q=vnoise(wx*0.07,wz*0.07);let r=q>0.5?HP.grass2:HP.grass,k=0.3+p*0.3;if(h<WL){r=RP.sub;k=0.3+p*0.3;}else if(h<WL+0.4){r=RP.wet;k=0.4+p*0.2;}else if(Math.abs(wx)<5&&(wz>-18||wz<-62)){r=PAR.c;k=0.35+p*0.25;}TP.r=r;TP.k=k;}
+function buildTorgau(){const F=MS.f;F.fin=false;
+  F.br=makeBridge(0,-16,-64,1.0,8);F.mg=towerTarget(-8,-70,8,'SS MG TOWER');
+  for(const [x,z,w,d] of [[-30,40,10,8],[24,50,10,8],[-14,24,9,8],[34,18,9,8],[-36,-90,10,8],[30,-96,10,8],[-34,-124,12,8]])house(x,z,w,d,{h:4.5});
+  for(let i=0;i<5;i++)addBox(R(2,4),R(0.6,1.5),R(2,4),R(-6,6),getH(0,-20)+0.4,-18-i*8,MAT.burnt,{kind:'metal',sc:1});
+  for(let t=0,n=0;t<400&&n<34;t++){const x=R(-80,80),z=R(-140,110);if(Math.abs(z+40)<28||Math.abs(x)<6)continue;tree(x,z);n++;}
+  F.sov=[];fireBarrel(-6,30,false);fireBarrel(8,-80,false);F.tiger=tankTarget(0,-92,'TIGER II',0x3a3e3a,420);}
+function spawnTorgau(){for(const [x,z] of [[-20,40],[10,34],[-8,22],[22,26],[0,12],[-30,16],[14,6]])gSpawn(germanKind(),x,z);gSpawn('mg',-14,24);
+  for(const [x,z] of [[-8,-76],[8,-80],[-14,-86],[14,-92],[-4,-100],[18,-104],[-22,-100],[6,-112]])gSpawn(germanKind(),x,z);gSpawn('mg',-8,-72);
+  for(let i=0;i<6;i++)spawnUnit('us','ally',R(-8,8),R(120,132),{state:'hold'});
+  for(const [x,z,t] of [[0,110,'ammo'],[4,80,'med'],[-4,50,'nade'],[0,20,'ammo'],[6,-70,'med'],[-6,-84,'nade'],[0,-100,'med'],[4,-76,'ammo']])spawnCrate(x,z,t);
+  msg('TORGAU ON THE ELBE, 25 APRIL 1945',5);}
+function torgauIntro(){cinematic([{d:6,from:[-10,3,140],to:[2,2.4,118],look:[0,3,-40],fov:62,mood:'calm',sub:'The Elbe. The Red Army is on the far bank - if we can reach them.',who:'LT'}],()=>{});}
+function torgauMeet(){const F=MS.f;let tm=0;const fl=[];
+  cinematic([{d:5,from:()=>[P.x,P.y+1.9,P.z],look:[0,2,-130],fov:64,mood:'tense',sub:'Figures on the far side. Hold your fire. Hold your fire!',who:'LT',ev:()=>{for(let i=0;i<5;i++){const sx=-12+i*6,a=spawnUnit('us','ally',sx,-128,{state:'hold'});F.sov.push(a);addEnt(()=>{a.x=sx;a.z=-128;a.wp=[];return F.fin;});}}},
+   {d:7,from:()=>[P.x+4,P.y+2.2,P.z-8],look:[0,2,-128],fov:58,mood:'triumph',sub:'Comrades! Amerikanski! ...The Russians, boys. It is over.',who:'LT',ev:()=>{for(let i=0;i<5;i++)after(0.6+i*0.9,()=>{const col=i%2?[0.2,1,0.3]:[1,0.2,0.2],x=P.x+R(-10,10),z=P.z-R(14,26);let t=0;addEnt(d=>{t+=d;const y=P.y+6+t*14;PS.glow.add(x,Math.min(y,P.y+40),z,0,0,0,R(1.5,2.5),col,0);return t>3;});sfx.boom(0.3);});}},
+   {d:5,from:()=>[P.x,P.y+2,P.z],look:[0,30,-150],fov:70,sub:'Victory in Europe: 8 May 1945.',who:'NARRATOR',mood:'calm'},
+   {d:5,from:()=>[P.x,P.y+6,P.z+8],look:[0,40,-150],fov:70,sub:'To everyone who did not come home.',who:'NARRATOR'},
+   {d:6,from:()=>[P.x,P.y+14,P.z+20],look:[0,60,-150],fov:72,sub:'OMAHA \'44 - THE LONG ROAD. Thank you for playing.',who:'THE END'}],()=>{F.fin=true;});}
+const STG_TORGAU=[
+  {base:'BRIEF',label:'BRIEF',cp:false,init:()=>torgauIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
+  killAll('CLEAR THE RIVERBANK',killZone(-10,70),{announce:true,radio:[['LT','Last fanatics on the west bank. Clear them out.']]}),
+  goTo('CROSS THE BROKEN BRIDGE',0,-70,10,{radio:[['LT','The bridge is wrecked but we can get across single file.']]}),
+  destroyT('DESTROY THE SS MG TOWER',()=>[MS.f.mg],{radio:[['SGT','MG tower covering the far end! Grenade it!']]}),
+  killAll('BREAK THE LAST SS LINE',killZone(-140,-64),{radio:[['LT','They will not surrender. Finish it.']],init:()=>{setMood('battle');}}),
+  destroyT('KNOCK OUT THE LAST TIGER',()=>[MS.f.tiger],{radio:[['SGT','Tiger II. Hit its flank, quickly!']]}),
+  goTo('LINK UP WITH THE RED ARMY',0,-108,12,{radio:[['LT','There! Signal flares on the road. Go meet them!']],done:()=>torgauMeet()}),
+  {base:'MEETING ON THE ELBE',label:'MEETING ON THE ELBE',test:()=>!!MS.f.fin,mark:()=>[]},
+];
+
 // ---------------------------------------------------------------- campaign table
 const MISSIONS=[
   {id:'drop',short:'NIGHT DROP',name:'NIGHT DROP',loc:'COTENTIN PENINSULA - 6 JUNE 1944, 01:10',par:900,act:0,pal:['#0a0e1a','#1a2a24','#07090c'],mood:'calm',mkey:0,
@@ -1810,9 +1911,24 @@ const MISSIONS=[
    atmos:{fog:0xd4dce4,near:6,far:110,hemi:[0xe8eef8,0x8a96a8,2.1],sun:[0xe8eef8,1.2],sunPos:[20,50,30],zen:0x9aa8b8,cL:0xdce4ec,cD:0x9aa6b4,cover:0.9,water:false,gun:2.1,dith:0.06},
    aggr:1,acc:0.8,squad:true,vis:0.9,height:hgtBast,pads:[],paint:paintBast,craters:()=>{},build:buildBast,spawn:spawnBast,tick:tickBast,start:{x:0,z:108,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'BASTOGNE RELIEVED',stages:STG_BAST},
-  {id:'bridge',short:'THE BRIDGE',name:'THE BRIDGE',loc:'REMAGEN - 7 MARCH 1945',soon:true,pal:['#6a7a9a', '#4a5a50', '#2a3038'],par:600,brief:[],objs:[]},
-  {id:'gotter',short:'GOTTERDAMMERUNG',name:'GOTTERDAMMERUNG',loc:'ALPINE REDOUBT - APRIL 1945',soon:true,pal:['#8aa0c0', '#e0e8f0', '#4a4a58'],par:600,brief:[],objs:[]},
-  {id:'torgau',short:'TORGAU',name:'TORGAU',loc:'ELBE RIVER - 25 APRIL 1945',soon:true,pal:['#a8c4dc', '#7a9a5a', '#3a5a3a'],par:600,brief:[],objs:[]},
+  {id:'bridge',short:'THE BRIDGE',name:'THE BRIDGE',loc:'REMAGEN - 7 MARCH 1945, 15:30',par:1300,act:3,pal:['#6a7a9a','#4a5a50','#2a3038'],mood:'calm',mkey:13,
+   brief:['The Ludendorff Bridge at Remagen is the last intact Rhine crossing.','The Germans have wired it to blow.','Clear the town, cut the demolition wires and race across.','Destroy the MG towers and hold the east bank.'],
+   objs:['CLEAR THE TOWN, CUT THE WIRES','CROSS, DESTROY THE TOWERS, HOLD THE BRIDGEHEAD'],
+   atmos:{fog:0xa8b4bc,near:30,far:250,hemi:[0xd0d8e0,0x5a5a4c,1.9],sun:[0xfff0d0,1.6],sunPos:[30,60,40],zen:0x8aa0b8,cL:0xe8ecf0,cD:0x8a9098,cover:0.7,water:true,gun:2.0,dith:0.06},
+   aggr:1,acc:0.8,squad:true,vis:1,height:hgtBridge,pads:[],paint:paintBridge,craters:()=>{},build:buildBridge,spawn:spawnBridge,tick:tickBridge,start:{x:0,z:128,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'THE RHINE IS CROSSED',stages:STG_BRIDGE},
+  {id:'gotter',short:'GOTTERDAMMERUNG',name:'GOTTERDAMMERUNG',loc:'ALPINE REDOUBT - APRIL 1945',par:1400,act:3,pal:['#8aa0c0','#e0e8f0','#4a4a58'],mood:'tense',mkey:14,
+   brief:['The rumoured Alpine Redoubt: the last Nazi fortress.','Fight up through a mountain pass held by SS mountain troops.','Destroy the flak guns, breach the gate and blow the command bunker.','Then outrun the avalanche.'],
+   objs:['CLEAR THE PASS, DESTROY THE FLAK','BREACH THE GATE, DESTROY THE BUNKER, ESCAPE'],
+   atmos:{fog:0xd0dce8,near:14,far:180,hemi:[0xe8eef8,0x8a96a8,2.2],sun:[0xfff0d8,1.7],sunPos:[20,70,30],zen:0x7aa0d0,cL:0xe4ecf4,cD:0xa0b0c4,cover:0.5,water:false,gun:2.2,dith:0.06},
+   aggr:1,acc:0.8,squad:true,vis:1,height:hgtGot,pads:[],paint:paintGot,craters:()=>{},build:buildGot,spawn:spawnGot,tick:tickGot,start:{x:0,z:150,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 40 ENEMIES',test:()=>stats.kills>=40},winMsg:'THE REDOUBT IS BURIED',stages:STG_GOT},
+  {id:'torgau',short:'TORGAU',name:'TORGAU',loc:'ELBE RIVER - 25 APRIL 1945',par:1200,act:3,pal:['#a8c4dc','#7a9a5a','#3a5a3a'],mood:'calm',mkey:15,
+   brief:['April 1945. The Third Reich is collapsing.','American patrols race east to the Elbe.','Cross the wrecked bridge and break the last SS line.','Meet the Red Army on the far bank.'],
+   objs:['CROSS THE ELBE','BREAK THE LAST SS LINE, MEET THE RED ARMY'],
+   atmos:{fog:0xbcc8c0,near:30,far:240,hemi:[0xe0e8e0,0x5a6a4c,2.0],sun:[0xfff4d8,1.7],sunPos:[30,60,40],zen:0x88a8c8,cL:0xecf0ec,cD:0x98a498,cover:0.55,water:true,gun:2.1,dith:0.06},
+   aggr:1,acc:0.8,squad:true,vis:1,height:hgtTorgau,pads:[],paint:paintTorgau,craters:()=>{},build:buildTorgau,spawn:spawnTorgau,start:{x:0,z:128,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'THE WAR IN EUROPE IS WON',stages:STG_TORGAU},
 ];
 for(const m of MISSIONS)if(m.stages){m.objectives=()=>m.stages.map((s,i)=>({t:lab(s),d:i<SG.i,h:i>SG.i}));
   m.markers=()=>{const s=m.stages[SG.i];return s&&s.mark?s.mark(s).map(p=>({p})):[];};
