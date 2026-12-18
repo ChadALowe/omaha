@@ -65,3 +65,11 @@ Lua scripts. The editable `.aseprite` files and the scripts are in `sprites/src/
     aseprite -b --script sprites/src/textures.lua
 
 (The scripts have an `OUT` path at the top; change it to your folder.) Delete any PNG to fall back to the built-in art.
+
+### Ground and vehicles (Aseprite, `sprites/src/vehicles.lua`)
+
+| File | Size | Used for |
+|---|---|---|
+| `gd_grass`, `gd_dirt`, `gd_sand`, `gd_rock`, `gd_snow`, `gd_cobble` | 64x64 grayscale, tiling | Ground detail blended into the terrain colour (128 = neutral, lighter/darker shifts the ground shade). |
+| `tex_armor`, `tex_alu`, `tex_tarp` | 64x64, light neutral | Tank, aircraft and truck skins, tinted per vehicle in game. |
+| `decal_star`, `decal_cross`, `decal_raf` | 16x16, transparent | US star-and-bar, German Balkenkreuz, RAF roundel on vehicles. |
