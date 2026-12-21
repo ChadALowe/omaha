@@ -274,7 +274,7 @@ const palTex=new THREE.DataTexture(palData,64,1);palTex.magFilter=palTex.minFilt
 const rtOpt={minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true};
 const worldRT=new THREE.WebGLRenderTarget(RW,RH,rtOpt),gunRT=new THREE.WebGLRenderTarget(RW,RH,rtOpt);
 const postMat=new THREE.ShaderMaterial({
-  uniforms:{tWorld:{value:worldRT.texture},tGun:{value:gunRT.texture},tPal:{value:palTex},palN:{value:PALETTE.length},res:{value:new THREE.Vector2(RW,RH)},usePal:{value:1},dith:{value:0.075}},
+  uniforms:{tWorld:{value:worldRT.texture},tGun:{value:gunRT.texture},tPal:{value:palTex},palN:{value:PALETTE.length},res:{value:new THREE.Vector2(RW,RH)},usePal:{value:0},dith:{value:0.035}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader:`uniform sampler2D tWorld,tGun,tPal;uniform float palN,usePal,dith;uniform vec2 res;varying vec2 vUv;
   const float B[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -283,6 +283,12 @@ const postMat=new THREE.ShaderMaterial({
     if(g.a<0.5){float a=texture2D(tGun,vUv+vec2(1.,0.)/res).a+texture2D(tGun,vUv-vec2(1.,0.)/res).a+texture2D(tGun,vUv+vec2(0.,1.)/res).a+texture2D(tGun,vUv-vec2(0.,1.)/res).a;if(a>0.5)c=vec3(0.055,0.05,0.045);}
     else c=toS(g.rgb);
     vec2 q=vUv-0.5;c*=1.-0.42*dot(q,q)*1.6;
+    // Muted earth colours and fine ordered grain preserve more shading than a fixed palette.
+    float lum=dot(c,vec3(.299,.587,.114));
+    c=mix(vec3(lum),c,.82)*vec3(1.025,1.0,.955);
+    int grainIndex=int(mod(px.x,4.))+int(mod(px.y,4.))*4;
+    float grain=(B[grainIndex]/16.-.5);
+    if(usePal<0.5)c=clamp(floor(c*63.+.5+grain*.65)/63.,0.,1.);
     if(usePal>0.5){int bi=int(mod(px.x,4.))+int(mod(px.y,4.))*4;c+=(B[bi]/16.-0.47)*dith;
       vec3 best=c;float bd=9.;for(int i=0;i<64;i++){if(float(i)>=palN)break;vec3 p=texture2D(tPal,vec2((float(i)+.5)/64.,.5)).rgb;vec3 d=(c-p)*vec3(1.,1.25,0.8);float dd=dot(d,d);if(dd<bd){bd=dd;best=p;}}c=best;}
     gl_FragColor=vec4(c,1.);}`,
@@ -337,7 +343,11 @@ function gdFor(r){if(r===HP.grass||r===HP.grass2||r===HP.dgr||r===RP.grass||r===
 function paintTerrain(fn,after){const id=terrCtx.createImageData(TW,TH),d=id.data;let lr=null,lt=null;
   for(let j=0;j<TH;j++)for(let i=0;i<TW;i++){const wx=X0+(i+0.5)/TW*200,wz=Z0+(j+0.5)/TH*340,n=hash(i,j),p=vnoise(i/9,j/9),h=getH(wx,wz),b=bay(i,j);fn(wx,wz,h,p,n,b,i,j);
     if(TP.r!==lr){lr=TP.r;const nm=gdFor(lr);lt=nm?gdTile(nm):null;}let gl=0;if(lt)gl=(lt[(((j&63)<<6)+(i&63))*4]/255-0.5)*1.0;
-    const k=clamp(lt?0.5+(TP.k-0.5)*0.5+(b-0.5)*0.1+gl:TP.k+(b-0.5)*0.18,0,1),c=TP.r[clamp(Math.floor(k*4.99),0,4)],o=(j*TW+i)*4;d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255;}
+    // Blend adjacent tones and add broad, irregular patches beneath the tile detail.
+    const patch=(vnoise(i/37+17,j/37)-0.5)*0.16;
+    const k=clamp((lt?0.5+(TP.k-0.5)*0.8+(b-0.5)*0.07+gl:TP.k+(b-0.5)*0.12)+patch,0,1);
+    const t=k*4,lo=Math.min(3,Math.floor(t)),f=t-lo,c0=TP.r[lo],c1=TP.r[lo+1],o=(j*TW+i)*4;
+    d[o]=lerp(c0[0],c1[0],f);d[o+1]=lerp(c0[1],c1[1],f);d[o+2]=lerp(c0[2],c1[2],f);d[o+3]=255;}
   terrCtx.putImageData(id,0,0);if(after)after();terrBase=terrCtx.getImageData(0,0,TW,TH);terrTex.needsUpdate=true;}
 const craterR=ramp([84,72,56]);
 function crater(x,z,r,upd=true){const cx=(x-X0)/200*TW,cz=(z-Z0)/340*TH,pr=r*4;
@@ -370,7 +380,7 @@ function clearLevel(){for(const c of [...LG.children]){LG.remove(c);c.traverse(o
 function applyAtmos(a){FOGC.set(a.fog);scene.fog.color.copy(FOGC);scene.fog.near=a.near;scene.fog.far=a.far;
   hemi.color.set(a.hemi[0]);hemi.groundColor.set(a.hemi[1]);hemi.intensity=a.hemi[2];sun.color.set(a.sun[0]);sun.intensity=a.sun[1];sun.position.set(...a.sunPos);
   const u=sky.material.uniforms;u.cHor.value.copy(FOGC);u.cZen.value.set(a.zen);u.cL.value.set(a.cL);u.cD.value.set(a.cD);u.cover.value=a.cover;u.stars.value=a.stars||0;
-  water.visible=!!a.water;postMat.uniforms.dith.value=a.dith||0.075;gHemi.intensity=a.gun||2.2;gsun.intensity=(a.gun||2.2)*1.0;}
+  water.visible=!!a.water;postMat.uniforms.dith.value=(a.dith||0.075)*0.45;gHemi.intensity=a.gun||2.2;gsun.intensity=(a.gun||2.2)*1.0;}
 function buildLevel(m){MS=m;MI=MISSIONS.indexOf(m);clearLevel();m.f={};applyAtmos(m.atmos);WL=m.atmos.water?-0.3:-100;
   rebuildHeights(m.height,m.pads);updateTerrainMesh();paintTerrain(m.paint,m.craters);m.build();}
 
