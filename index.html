@@ -354,6 +354,9 @@ function paintSoldier(p,o){
   // arms + rifle
   const arm=(sx,sy,ex,ey,hx,hy)=>{s.limb(sx,sy,ex,ey,6,p.cloth,{k:-0.05});s.limb(ex,ey,hx,hy,5,p.cloth,{k:-0.05});s.blob(hx,hy,2.6,2.4,p.skin);};
   if(p.hat==='hardhat'){
+    s.rect(X-15,36+step*2,12,10,p.pack,.45);
+    s.rect(X-14,38+step*2,10,2,p.strap,.95);
+    s.rect(X-10,24,20,3,p.strap,.95);
     arm(X-11,21,X-12,29+step,X-10,37+step*2);
     arm(X+11,21,X+12,29-step,X+10,37-step*2);
   }else if(back){
@@ -366,6 +369,12 @@ function paintSoldier(p,o){
     else{arm(X-11,21,X-13,30,X-8,37);s.limb(X-13,45,X+5,20,4,p.wood);s.limb(X+5,20,X+15,6,2,p.metal);s.blob(X-8,37,2.6,2.4,p.skin);arm(X+11,21,X+12,29,X+1,26);}
   }
   if(p.camo){for(let i=0;i<46;i++){const x=(X-11+hash(i,3)*22)|0,y=(17+hash(i,5)*22)|0;if(s.a(x,y))s.set(x,y,hash(i,9)>0.5?p.camoA:p.camoB);}}
+  if(p.hat==='modern'&&back){
+    s.limb(X-8,22,X-10,5,1,p.metal);
+    s.rect(X-11,19,6,12,p.pack,.3);s.rect(X-10,20,4,2,p.band,.7);
+    s.rect(X-4,20,11,8,p.pack,.2);
+    for(const y of [21,24,27])s.rect(X-3,y,9,1,p.strap,.85);
+  }
   if(p.band)s.rect(back?X-13:X+9,23,4,4,p.band,0.9);
   // head
   const hx=aim&&!back?-2:0,hy=pain?-2:aim&&!back?1:0;
@@ -497,6 +506,13 @@ regArt('german',makeSoldierStrip(RMP.de,false),'8 frames 64x64: idle,walkA,walkB
 regArt('ally',makeSoldierStrip(RMP.us,true),'8 frames 64x64, seen from behind');
 for(const [k,r,b,d] of [['ally_brit','brit',true,'British ally (Brodie helmet), seen from behind'],['ally_fr','fr',true,'French Resistance ally (beret, armband), seen from behind'],['ally_su','su',true,'Soviet ally (ushanka), seen from behind'],['ally_usw','usw',true,'US winter ally, seen from behind'],['german_w','dew',false,'German winter troops, facing you'],['german_ss','ss',false,'SS camouflage troops, facing you']])regArt(k,makeSoldierStrip(RMP[r],b),'8 frames 64x64: '+d);
 for(const [key,palette,back] of [['ally_sas','sas',true],['contractor','contractor',false],['engineer','engineer',true]])regArt(key,makeSoldierStrip(RMP[palette],back),'8 frames 64x64: modern campaign character');
+// Keep the eight-frame custom sprite format. Generated modern art has a second facing.
+for(const [id,palette,reverse] of [['contractor','contractor',true],['engineer','engineer',false],['ally_sas','sas',false]]){
+  const art=ART[id],sheet=mk(512,128),ctx=sheet.getContext('2d');
+  ctx.drawImage(art.img,0,64);
+  ctx.drawImage(makeSoldierStrip(RMP[palette],reverse),0,0);
+  art.img=sheet;
+}
 regArt('face',makeFaces(),'18 frames 32x32');
 regArt('face_sas',makeFaces(true),'18 frames 32x32: SAS HUD');
 regArt('explosion',explosionStrip(),'10 frames 64x64');
@@ -767,7 +783,26 @@ GUNS.m60={...GUNS.mg42,name:'M60 DOOR GUN',german:false,cap:100,res:400,rate:0.0
 const PRIMARIES=['garand','carbine','thompson','m3','bar','springfield','trench','bazooka'];
 const SAS_PRIMARIES=['l119','mp5sd','l129'];
 const missionPrimaries=()=>MS.primaries||PRIMARIES;
-const missionSidearm=()=>MS.sidearm||'colt';
+// Sidearm variants have independent weapon IDs so drops and checkpoints preserve the kit.
+GUNS.hipower={...GUNS.colt,name:'HI-POWER',cap:13,res:39,dmg:30,kick:.022,rate:.14};
+GUNS.compact={...GUNS.p226,name:'COMPACT',cap:10,res:50,dmg:34,reload:1,spread:.031,draw:.22};
+for(const id of ['colt','p226']){
+  const base=GUNS[id];
+  GUNS[id+'sd']={...base,name:id==='colt'?'M1911 SD':'P226 SD',quiet:true,draw:.48,move:1};
+}
+let sideIndex=0;
+const sidearms=()=>MS.sidearm?['p226','p226sd','compact']:MS.silPistol?['coltsd','colt','hipower']:['colt','hipower'];
+const missionSidearm=()=>sidearms()[sideIndex]||sidearms()[0];
+const sideLabel=()=>{
+  const w=GUNS[missionSidearm()];
+  return w.name+' / '+w.cap+' RDS / '+(w.quiet?'SUPPRESSED':w.draw?'FAST DRAW':'STANDARD');
+};
+function cycleSide(){sideIndex=(sideIndex+1)%sidearms().length;sfx.clack();}
+function stealthTip(){
+  if(def().quiet)return 'Quiet weapon ready. Watch the patrol turn.';
+  if(GUNS[P.slots[1].id].quiet)return MOBILE?'Tap Swap for your suppressed pistol.':'Press 2 for your suppressed pistol.';
+  return 'No suppressor. Slip past or use your knife up close.';
+}
 // models: gun-local metres, -Z = muzzle, +Y up, origin near the grip
 function gunBuilder(){const g=new THREE.Group(),tag={};const add=(m,t)=>{g.add(m);if(t)tag[t]=m;return m;};
   return{g,tag,
@@ -879,6 +914,25 @@ MODELS.p226=b=>{
   return{rear:[0,.063,.04],front:[0,.063,-.135],muzzle:[0,.038,-.145],lh:[-.021,-.06,.043],rh:[.008,-.058,.058],hip:[.096,-.12,-.28]};
 };
 MODELS.m60=MODELS.mg42;
+for(const [id,base] of [['hipower','colt'],['compact','p226'],['coltsd','colt'],['p226sd','p226']]){
+  MODELS[id]=b=>{
+    const info=MODELS[base](b);
+    const [,y,z]=info.muzzle;
+    if(GUNS[id].quiet){
+      b.C(.019,.16,0,y,z-.073,PK,12);
+      for(const offset of [.014,.027,.14])b.C(.020,.006,0,y,z-offset,ME,12);
+      info.muzzle[2]-=.153;
+    }else if(id==='compact'){
+      b.g.scale.z=.82;
+      for(const point of ['rear','front','muzzle','lh','rh'])info[point][2]*=.82;
+      b.B(.034,.015,.082,0,.006,-.084,OL);
+    }else{
+      b.B(.036,.086,.052,0,-.053,.06,BK,-.22);
+      b.B(.034,.012,.15,0,.039,-.055,PK);
+    }
+    return info;
+  };
+}
 function buildModel(id){const b=gunBuilder(),info=MODELS[id](b);info.hip=[info.hip[0]*1.2,info.hip[1]*1.25,info.hip[2]-0.14];Object.assign(GUNS[id],info);return{g:b.g,tag:b.tag};}
 for(const id in GUNS){const {g}=buildModel(id);GUNS[id].proto=g;}
 
@@ -955,7 +1009,7 @@ function clearDynamic(){
 function previewMission(m){clearDynamic();buildLevel(m);}
 function resetGame(primary){
   mouseDown=false;clickEdge=false;adsHeld=false;
-  clearDynamic();HL={on:false,list:[]};P.heli=null;TL=[];COLL.length=0;ENT.length=0;CIN={on:false,t:0,i:0,shots:[]};BARS=0;FLASH.a=0;P.invul=false;FF=false;
+  clearDynamic();HL={on:false,list:[]};P.heli=null;TL=[];COLL.length=0;ENT.length=0;CIN={on:false,t:0,i:0,shots:[]};BARS=0;FLASH.a=0;P.invul=false;P.slash=0;FF=false;
   const checkpoint=CK?.use&&CK.mi===MI?CK:null;
   checkpointSeed=checkpoint?.levelSeed??Math.floor(Math.random()*4294967296);
   generateFromSeed(checkpointSeed,()=>buildLevel(MS));
@@ -995,7 +1049,7 @@ function playerShoot(){
   const right=new V3().crossVectors(base,new V3(0,1,0)).normalize(),up=new V3().crossVectors(right,base);
   const sp=lerp(w.spread,w.ads,P.ads)+P.bloom+(P.spdNow>1?0.012:0)*(1-P.ads*0.5);const o=cam.position.clone();
   let muzzle;try{muzzle=gunMuzzleWorld();}catch(e){muzzle=o.clone();}
-  const quiet=w.quiet||MS.silPistol&&w.pistol;if(!quiet)noise(P.x,P.z,w.rocket?70:42);
+  const quiet=w.quiet;noise(P.x,P.z,quiet?5:w.rocket?70:42);
   stats.shots++;let anyHit=false;
   if(w.rocket){const dir=base.clone();const m=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.05,0.5,6).rotateX(Math.PI/2),GM.olive);m.position.copy(muzzle);m.lookAt(muzzle.clone().add(dir));scene.add(m);
     rockets.push({m,p:muzzle.clone(),v:dir.multiplyScalar(55),life:4});for(let i=0;i<14;i++){const b=base.clone().multiplyScalar(-R(2,6));PS.smoke.add(o.x+b.x*0.2,o.y,o.z+b.z*0.2,b.x,R(0,1),b.z,R(1,2),[0.5,0.5,0.48],0,1.5);}return;}
@@ -1009,7 +1063,10 @@ function playerShoot(){
 function damageUnit(u,dmg,src,from,head){if(u.dead||u.escort)return;if(u.kind==='bmg'&&src!=='player'&&src!=='boom')return;u.hp-=dmg;u.painT=0.3;u.hitT=0.18;
   {const fx=from?from.x:P.x,fz=from?from.z:P.z,dx=u.x-fx,dz=u.z-fz,L=Math.hypot(dx,dz)||1,k=clamp(dmg/30,0.4,3)*(u.hp<=0?2.2:1);if(u.kind!=='bmg'&&u.kind!=='mg'){u.kx=(u.kx||0)+dx/L*k;u.kz=(u.kz||0)+dz/L*k;}}
   const gp=new V3(u.x,u.y+(head?1.7:1.2),u.z);gore(gp,u.hp<=0?(head?2:1):0,head);if(u.hp>0){sfx.flesh(vol(gp));if(u.team==='de'&&u.kind!=='mg'&&u.kind!=='bmg'&&Math.random()<0.5)u.duckT=R(0.8,1.6);}
-  if(u.hp>0&&u.team==='de'&&!u.alert)alertUnit(u,false);
+  if(u.hp>0&&u.team==='de'){
+    if(!u.alert)alertUnit(u,false);
+    if(src==='player'){u.contact={x:P.x,z:P.z,until:T+8};u.losT=0;u.duckT=Math.min(u.duckT||0,.4);}
+  }
   if(u.hp<=0){u.dead=true;u.deathT=0;bloodDecal(u.x,u.z);sfx.dying(vol(gp));if(head&&src==='player'){slowT=0.45;sfx.crack(1);}
     if(u.officer&&u.team==='de'&&!MS.keepOfficerMsg){msg('OFFICER DOWN',2);for(const o of units)if(!o.dead&&o.team==='de'&&o.kind!=='mg'&&o.kind!=='bmg'&&Math.hypot(o.x-u.x,o.z-u.z)<28)o.duckT=R(2,3.5);}
     if(u.team==='de'){if(MS.hearKills)noise(u.x,u.z,MS.hearKills);if(src==='player'||src==='boom')stats.kills++;if(u.post)u.post.occ=null;const g=GW[u.kind];
@@ -1058,14 +1115,43 @@ function updRockets(dt){for(let i=rockets.length-1;i>=0;i--){const r=rockets[i];
 function eyeOf(u){const e=new V3(u.x,u.y+1.6-0.8*(u.duck||0),u.z);if(u.kind==='bmg'){e.y=u.y+1.7;e.z=u.bunker.slit.z-0.4;}return e;}
 function inArc(u,x,z){if(u.kind!=='bmg'&&u.kind!=='mg')return true;const a=Math.atan2(x-u.x,z-u.z);return Math.abs(a)<(u.kind==='bmg'?1.0:1.3);}
 function pickTarget(u,range){
-  const e=eyeOf(u);const cand=[];
-  if(P.alive&&u.team==='de'){const d=Math.hypot(P.x-u.x,P.z-u.z);if(d<range&&inArc(u,P.x,P.z)&&los(e,new V3(P.x,P.y+P.eye-0.1,P.z)))cand.push({t:P,w:0.9});}
-  const enemies=units.filter(o=>!o.dead&&o.team!==u.team&&o.kind!=='bmg'&&Math.hypot(o.x-u.x,o.z-u.z)<range&&inArc(u,o.x,o.z));
-  for(let i=0;i<2&&enemies.length;i++){const o=enemies[(Math.random()*enemies.length)|0];if(los(e,new V3(o.x,o.y+1.4,o.z)))cand.push({t:o,w:1});}
-  if(!cand.length)return null;let s=cand.reduce((a,c)=>a+c.w,0)*Math.random();for(const c of cand){s-=c.w;if(s<=0)return c.t;}return cand[0].t;}
+  const eye=eyeOf(u);
+  let best=null,score=-Infinity;
+  function consider(t){
+    const d=Math.hypot(t.x-u.x,t.z-u.z);
+    if(d>=range||!inArc(u,t.x,t.z))return;
+    const priority=(t===u.target?24:0)+(t===P?7:0)+(t.fireFlash>0?6:0)-d;
+    if(priority<=score)return;
+    const aim=t===P?new V3(P.x,P.y+P.eye-.1,P.z):eyeOf(t);
+    if(los(eye,aim)){best=t;score=priority;}
+  }
+  if(u.team==='de'&&P.alive)consider(P);
+  for(const t of units){
+    if(t.team===u.team||t.dead||t.escort||t.kind==='bmg')continue;
+    if(u.team==='us'&&!t.alert)continue;
+    consider(t);
+  }
+  return best;
+}
+// A failed step sends a pursuer sideways for a short detour. Posts stay fixed.
+function approachContact(u,x,z,dt,speed){
+  const dx=x-u.x,dz=z-u.z,d=Math.hypot(dx,dz);
+  if(d<.8)return;
+  const step=Math.min(d,speed*dt),ox=u.x,oz=u.z;
+  const turn=T<u.detourUntil?u.turn:0;
+  moveUnit(u,(turn?-dz*turn:dx)*step/d,(turn?dx*turn:dz)*step/d);
+  if(Math.hypot(u.x-ox,u.z-oz)<step*.2){
+    if(!turn)u.turn=u.turn||1;
+    else u.turn*=-1;
+    u.detourUntil=T+.75;
+  }else{u.moving=true;u.anim+=dt*8;}
+  u.faceA=Math.atan2(dx,dz);
+}
+
 function unitFire(u,tgt){
   const g=GW[u.kind],isMG=u.kind==='mg'||u.kind==='bmg';const mz=eyeOf(u);mz.y-=0.12;if(u.kind==='bmg')mz.z+=0.5;
   const isP=tgt===P;const tp=isP?new V3(P.x,P.y+(P.crouch?0.55:0.95),P.z):new V3(tgt.x,tgt.y+1.0,tgt.z);
+  if(!los(mz,tp))return;
   const dir=tp.clone().sub(mz),dist=dir.length();dir.normalize();
   const right=new V3().crossVectors(dir,new V3(0,1,0)).normalize(),up=new V3().crossVectors(right,dir);
   const s=((u.team==='us'?0.5:0.6)+dist*g.sk+(isP?(P.spdNow>5?0.8:P.spdNow>1?0.35:0):0))*(u.team==='de'?(MS.acc||1)*DF().acc:1);
@@ -1086,11 +1172,53 @@ function aiGerman(u,dt){
   if(u.kind!=='mg'&&u.kind!=='bmg'){for(const gr of grenades){if(gr.team==='us'&&Math.hypot(gr.p.x-u.x,gr.p.z-u.z)<7){const dx=u.x-gr.p.x,dz=u.z-gr.p.z,d=Math.hypot(dx,dz)||1;moveUnit(u,dx/d*4.5*dt,dz/d*4.5*dt);u.anim+=dt*10;u.moving=true;if(!u.fled){u.fled=true;sfx.voice(vol(u),1.3);}return;}}u.fled=false;}
   if(u.officer&&u.target){u.shoutT=(u.shoutT||0)-dt;if(u.shoutT<=0){u.shoutT=R(5,9);sfx.voice(vol(u)*1.3,0.85);}}
   if(u.state==='move'){const p=u.post;if(p){const dx=p.x-u.x,dz=p.z-u.z,d=Math.hypot(dx,dz);if(d<0.5)u.state='hold';else{moveUnit(u,dx/d*3.8*dt,dz/d*3.8*dt);u.anim+=dt*7;}}return;}
-  if(u.losT<=0){u.losT=R(0.35,0.6);const t=pickTarget(u,g.range);if(t!==u.target){u.target=t;if(t)u.react=R(0.5,1.2)*DF().react*(u.kind==='bmg'?0.6:1);}}
-  if(u.mobile&&!u.target&&P.alive){let gx=P.x,gz=P.z;const pd=Math.hypot(P.x-u.x,P.z-u.z);let row;
-    if(MS.f.gs){row=HROWS.find(r=>u.z<r-1&&P.z>r+1);if(row!==undefined){const gp=MS.f.gs[row].reduce((a,b)=>Math.abs(b.x-u.x)<Math.abs(a.x-u.x)?b:a);gx=gp.x;gz=Math.abs(u.x-gp.x)>1.5?Math.min(u.z,row-3):row+4;}}
-    const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);if(d>0.8&&(pd>25||row!==undefined)&&pd<(MS.chase||130)){const ox=u.x,oz=u.z;moveUnit(u,dx/d*3.2*dt,dz/d*3.2*dt);u.anim+=dt*8;u.moving=true;
-      if(Math.hypot(u.x-ox,u.z-oz)<0.3*3.2*dt){u.mobile=false;}}}
+  if(u.callAt&&T>=u.callAt){
+    u.callAt=0;
+    if(MS.id==='glass-quarter'&&SG.i<=3&&MS.f.street.includes(u)&&!MS.f.warned){
+      MS.f.warned=true;
+      radio('INTERCEPT','Clinic team, cover the tram stop. They’re inside the district.');
+    }
+    for(const o of units){
+      if(o.dead||o.alert||o.team!=='de'||Math.hypot(o.x-u.x,o.z-u.z)>22)continue;
+      o.contact=u.contact&&{...u.contact};
+      alertUnit(o,true);
+    }
+  }
+  if(u.losT<=0){
+    u.losT=R(.22,.38);
+    const seen=pickTarget(u,g.range);
+    if(seen){
+      u.contact={x:seen.x,z:seen.z,until:T+8};
+      u.faceA=Math.atan2(seen.x-u.x,seen.z-u.z);
+      if(!u.target){
+        u.react=R(.35,.8)*DF().react*(u.kind==='bmg' ? .6 : 1);
+        u.fireT=Math.min(u.fireT,.25);
+      }
+    }
+    u.target=seen;
+  }
+  // Mobile troops break a predictable firing line between bursts.
+  if(u.mobile&&u.target&&u.duckT>0&&u.duckT<.8&&Math.hypot(u.x-u.target.x,u.z-u.target.z)>7){
+    const side=u.flank??=(u.x<0?-1:1);
+    moveUnit(u,Math.cos(u.faceA)*side*dt*2.5,-Math.sin(u.faceA)*side*dt*2.5);
+    u.moving=true;u.anim+=dt*7;
+  }
+  if(u.mobile&&!u.target&&P.alive){
+    // Reinforcements advance to their initial rally point until they see or hear contact.
+    u.rally??={x:P.x,z:P.z};
+    const goal=u.contact||u.rally;
+    let gx=goal.x,gz=goal.z;
+    if(MS.f.gs){
+      const row=HROWS.find(r=>u.z<r-1&&gz>r+1);
+      if(row!==undefined){
+        const gap=MS.f.gs[row].reduce((a,b)=>Math.abs(b.x-u.x)<Math.abs(a.x-u.x)?b:a);
+        gx=gap.x;gz=Math.abs(u.x-gx)>1.5?Math.min(u.z,row-3):row+4;
+      }
+    }
+    if(T>(goal.until??Infinity))u.faceA=Math.sin(T*1.7)*1.8;
+    else if(Math.hypot(gx-u.x,gz-u.z)<(MS.chase||130))approachContact(u,gx,gz,dt,3.2);
+  }
+
   const t=u.target;if(!t||(t===P&&!P.alive)||(t!==P&&t.dead)){u.target=null;return;}
   u.react-=dt;if(u.react>0)return;
   const canDuck=u.kind!=='mg'&&u.kind!=='bmg'&&u.kind!=='sniper';
@@ -1128,13 +1256,13 @@ function startReload(){if(activeMount())return;const i=inst(),w=GUNS[i.id];if(P.
 function finishReload(){const i=inst(),w=GUNS[i.id];
   if(w.shellReload){if(i.res>0&&i.mag<w.cap){i.mag++;i.res--;sfx.shell();if(i.mag<w.cap&&i.res>0)P.reloadT=P.reloadTot=w.reload;}}
   else{const n=Math.min(w.cap-i.mag,i.res);i.mag+=n;i.res-=n;sfx.clack();}}
-function switchTo(n){if(activeMount()||n===P.wi||!P.slots[n])return;P.wi=n;P.reloadT=0;P.cycle=0;P.swapT=0.4;sfx.clack();}
+function switchTo(n){if(activeMount()||n===P.wi||!P.slots[n])return;P.wi=n;P.reloadT=0;P.cycle=0;P.swapT=def().draw||0.4;sfx.clack();}
 function nearestDrop(){let b=null,bd=1.9;for(const d of drops){const dd=Math.hypot(d.x-P.x,d.z-P.z);if(dd<bd){bd=dd;b=d;}}return b;}
 function onKey(c){
   if(c==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:0.5;}
   if(c==='KeyV'){postMat.uniforms.usePal.value=1-postMat.uniforms.usePal.value;}
   if(c==='KeyT'&&(state==='title'||state==='loadout'||state==='missions'))downloadTemplates();
-  if(state==='loadout'){const n=+c.replace('Digit',''),count=missionPrimaries().length;if(n>=1&&n<=count)loadSel=n-1;if(c==='ArrowRight')loadSel=(loadSel+1)%count;if(c==='ArrowLeft')loadSel=(loadSel+count-1)%count;if(c==='Enter'||c==='Space')deploy();return;}
+  if(state==='loadout'){if(c==='KeyQ')cycleSide();const n=+c.replace('Digit',''),count=missionPrimaries().length;if(n>=1&&n<=count)loadSel=n-1;if(c==='ArrowRight')loadSel=(loadSel+1)%count;if(c==='ArrowLeft')loadSel=(loadSel+count-1)%count;if(c==='Enter'||c==='Space')deploy();return;}
   if(state==='missions'&&c==='KeyU'){SAVE.all=true;saveGame();}
   if(c==='KeyD'&&(state==='missions'||state==='brief'||state==='loadout'))cycleDiff();
   if(state==='brief'&&(c==='Enter'||c==='Space'))startFromBrief();
@@ -1171,11 +1299,11 @@ function updatePlayer(dt){
   if(P.heli){heliSeat();P.vy=0;P.onGround=true;P.spdNow=0;P.eye=P.heli.seat?P.heli.seat.eye:1.15;shake=Math.max(shake,0.1);}
   P.ads=clamp(P.ads+(adsHeld&&P.reloadT<=0&&P.swapT<=0&&P.sprintA<0.5?dt*6:-dt*6),0,1);
   cam.fov=lerp(72,w.adsFov,sstep(P.ads));cam.updateProjectionMatrix();
-  P.fireCd-=dt;P.bloom=Math.max(0,P.bloom-dt*0.18);P.kick=Math.max(0,P.kick-dt*6);P.fireFlash=Math.max(0,P.fireFlash-dt);P.swapT=Math.max(0,P.swapT-dt);P.throwT=Math.max(0,P.throwT-dt);
+  P.slash=Math.max(0,P.slash-dt);P.fireCd-=dt;P.bloom=Math.max(0,P.bloom-dt*0.18);P.kick=Math.max(0,P.kick-dt*6);P.fireFlash=Math.max(0,P.fireFlash-dt);P.swapT=Math.max(0,P.swapT-dt);P.throwT=Math.max(0,P.throwT-dt);
   if(P.cycle>0)P.cycle=Math.max(0,P.cycle-dt/w.rate);
   if(P.reloadT>0){if(w.shellReload&&clickEdge&&it.mag>0)P.reloadT=0;else{P.reloadT-=dt;if(P.reloadT<=0)finishReload();}}
   if(P.reloadT<=0&&P.fireCd<=0&&P.swapT<=0&&P.sprintA<0.5&&(clickEdge||(w.auto&&mouseDown))){
-    if(it.mag>0){it.mag--;P.fireCd=w.rate;playerShoot();if(w.rocket)sfx.bazooka();else sfx.shot(w.snd,w.quiet||MS.silPistol&&w.pistol?0.24:1);P.bloom=Math.min(P.heli?0.014:0.06,P.bloom+(w.auto?0.006:0.01));P.kick=1;P.fireFlash=w.rocket||w.quiet?0:0.06;gunFlashLight.intensity=w.rocket||w.quiet?0:3;muzzleL.intensity=w.rocket||w.quiet?0:26;brass(w);shake=Math.max(shake,w.kick*5);
+    if(it.mag>0){it.mag--;P.fireCd=w.rate;playerShoot();if(w.rocket)sfx.bazooka();else sfx.shot(w.snd,w.quiet?0.24:1);P.bloom=Math.min(P.heli?0.014:0.06,P.bloom+(w.auto?0.006:0.01));P.kick=1;P.fireFlash=w.rocket||w.quiet?0:0.06;gunFlashLight.intensity=w.rocket||w.quiet?0:3;muzzleL.intensity=w.rocket||w.quiet?0:26;brass(w);shake=Math.max(shake,w.kick*5);
       if(w.bolt){P.cycle=1;sfx.bolt();}if(w.pump){P.cycle=1;sfx.pump();}
       P.pitch=clamp(P.pitch+w.kick*lerp(1,0.6,P.ads)*R(0.7,1.1),-1.5,1.5);P.yaw+=R(-1,1)*w.kick*0.3;
       if(it.mag===0){if(w.ping)setTimeout(sfx.ping,80);if(it.res>0)setTimeout(startReload,w.ping?350:w.cap===1?250:150);}}
@@ -1193,6 +1321,11 @@ function poseGun(dt){
   if(CIN.on||activeMount()){if(curView)curView.g.visible=false;if(CIN.on&&activeMount())activeMount().flashSprite.visible=false;return;}
   if(!P.slots.length)return;const id=inst().id,w=GUNS[id],v=views[id];
   if(curView!==v){if(curView)curView.g.visible=false;curView=v;}
+  if(w.pistol){
+    const slide=v.g.children[0];
+    slide.userData.restZ??=slide.position.z;
+    slide.position.z=slide.userData.restZ+.028*(inst().mag===0?1:Math.max(0,2*P.kick-1));
+  }
   const custom=ART['gun_'+id]?.custom;
   v.g.visible=P.alive&&(state==='play'||state==='pause')&&!(w.scope&&P.ads>0.85)&&!custom;
   P.swayX*=Math.pow(0.002,dt);P.swayY*=Math.pow(0.002,dt);
@@ -1208,7 +1341,8 @@ function poseGun(dt){
   if(v.tag.mag&&w.rocket)v.tag.mag.visible=inst().mag>0||(P.reloadT>0&&P.reloadT<P.reloadTot*0.4);
   if(v.tag.clip)v.tag.clip.visible=inst().mag>0||(P.reloadT>0&&P.reloadT<P.reloadTot*0.5);
   if(P.cycle>0){const c=Math.sin((1-P.cycle)*Math.PI);if(w.bolt){rot[2]+=0.25*c;p[1]-=0.02*c;}if(w.pump&&v.tag.pump)v.tag.pump.position.z=v.pumpZ+0.08*c;}
-  if(P.swapT>0){const q=P.swapT/0.4;p[1]-=0.35*q;rot[0]-=0.6*q;}
+  if(P.swapT>0){const q=Math.min(1,P.swapT/(w.draw||.4));p[1]-=0.35*q;rot[0]-=0.6*q;}
+  if(P.slash>0)p[1]-=.42*Math.sin(P.slash/.46*Math.PI);
   if(P.throwT>0){const q=Math.sin(P.throwT/0.4*Math.PI);p[1]-=0.25*q;}
   v.g.position.set(...p);v.g.rotation.set(...rot);
   v.fl.visible=P.fireFlash>0;if(v.fl.visible){v.fl.material.map.offset.x=((Math.random()*3)|0)/3;const sz=w.pistol?0.1:w.auto?0.15:0.2;v.fl.scale.set(sz,sz,1);}
@@ -1248,7 +1382,16 @@ function update(dt){
     if(u.kx||u.kz){const gk=moveUnit(u,u.kx*dt*3,u.kz*dt*3),kk=Math.exp(-5*dt);if(u.dead&&u.kind!=='bmg')u.y=gk;u.kx*=kk;u.kz*=kk;if(Math.abs(u.kx)+Math.abs(u.kz)<0.05)u.kx=u.kz=0;}
     u.hitT=Math.max(0,(u.hitT||0)-dt);u.glint=Math.max(0,(u.glint||0)-dt);u.duck=lerp(u.duck||0,(u.duckT>0&&!u.dead)?1:0,Math.min(1,dt*9));
     {const hk=u.hitT/0.18;u.spr.scale.set(2*(1+0.1*hk),2*(1-0.08*hk),1);}
-    u.spr.position.set(u.x,u.y-0.8*u.duck,u.z);u.spr.material.map.offset.x=u.frame/8;
+    u.spr.position.set(u.x,u.y-0.8*u.duck,u.z);
+    const map=u.spr.material.map;
+    map.offset.x=u.frame/8;
+    if(!u.dead&&map.image.height===128&&map.image.width===512&&!ART[u.art].custom){
+      const goal=u.target||u.wp[0];
+      const angle=goal?Math.atan2(goal.x-u.x,goal.z-u.z):u.faceA;
+      const facing=(P.x-u.x)*Math.sin(angle)+(P.z-u.z)*Math.cos(angle)>0;
+      map.repeat.y=.5;
+      map.offset.y=(u.team==='de' ? !facing : facing) ? .5 : 0;
+    }
     u.sh.visible=u.kind!=='bmg'&&!u.aboard&&!(u.dead&&u.deathT>0.3);u.sh.position.set(u.x,Math.max(u.y,WL)+0.04,u.z);
   }
   const dead=units.filter(u=>u.dead);if(dead.length>45){const u=dead[0];removeUnit(u);units.splice(units.indexOf(u),1);}
@@ -1315,9 +1458,14 @@ function drawHUD(){
   bigText(String(P.nades),290,y0+22,'#e0b786',18);smallText('GRENADES',290,y0+31,'#9c8c70','center',7);
   U.drawImage(ICONS[it.id],326,y0+5,80,25);
   smallText(w.name,442,y0+13,'#e8d8b0','center',7);smallText(P.slots.map((s,i)=>(i===P.wi?'>':' ')+(i+1)+' '+GUNS[s.id].name.split(' ')[0]).join(' '),442,y0+22,'#c8b080','center',6);
+  if(w.quiet)smallText('SUPPRESSED',442,y0-4,'#a5ffd4','center',7);
   const ob=MS.objectives(),left=ob.filter(o=>!o.d).length;smallText(left?`OBJECTIVES ${ob.length-left}/${ob.length}`:'OBJECTIVES DONE',442,y0+31,left?'#ff6a50':'#8f8','center',7);}
-function drawMarkers(){for(const mk of MS.markers()){const v=mk.p.clone().project(cam);if(v.z>1)continue;
+function drawMarkers(){
+  const placed=[];
+  for(const mk of MS.markers()){const v=mk.p.clone().project(cam);if(v.z>1)continue;
   const x=Math.round((v.x+1)/2*RW),y=Math.round((1-v.y)/2*RH);if(x<0||x>RW||y<0||y>RH-HUDH)continue;
+  if(placed.some(p=>Math.abs(x-p.x)<25&&Math.abs(y-p.y)<14))continue;
+  placed.push({x,y});
   const d=Math.round(Math.hypot(mk.p.x-P.x,mk.p.z-P.z));U.fillStyle='#ff4a30';for(let i=0;i<4;i++)U.fillRect(x-3+i,y+i,7-i*2,1);smallText(d+'m',x,y-2,'#ffb0a0','center',7);}
   for(const u of units){if(u.glint>0&&!u.dead){const v=new V3(u.x,u.y+1.6,u.z).project(cam);if(v.z<1){const x=Math.round((v.x+1)/2*RW),y=Math.round((1-v.y)/2*RH);if(Math.floor(T*20)%2){U.fillStyle='#fff';U.fillRect(x-1,y,3,1);U.fillRect(x,y-1,1,3);}smallText('SNIPER',x,y-6,'#ff4030','center',6);}}}
   for(const u of units){if(u.team!=='de'||u.dead||!(u.excl>0||(!u.alert&&u.sus>0.25)))continue;const v=new V3(u.x,u.y+2.3,u.z).project(cam);if(v.z>1)continue;const x=Math.round((v.x+1)/2*RW),y=Math.round((1-v.y)/2*RH);if(x<0||x>RW||y<0||y>RH-HUDH)continue;
@@ -1340,7 +1488,7 @@ function drawLoadout(){
     U.drawImage(ICONS[id],c.x+5,c.y+4,96,30);smallText((i+1)+' '+w.name,c.x+c.w/2,c.y+43,sel?'#fff':'#e8d8b0','center',7);
     bar(c.x+5,c.y+50,(w.dmg*(w.pellets||1)+(w.rocket?200:0))/180,'DMG');bar(c.x+5,c.y+58,(1/w.rate)/12,'RATE');bar(c.x+5,c.y+66,1-w.ads*12,'ACC');bar(c.x+5,c.y+74,w.cap/30,'MAG');});
   smallText(GUNS[missionPrimaries()[loadSel]].desc,RW/2,RH-53,'#d8c8a4','center',8);
-  smallText('SIDEARM  '+GUNS[missionSidearm()].name+'   ·   [E] PICK UP WEAPON',RW/2,RH-41,'#a99b82','center',7);
+  smallText('[Q]  SIDEARM   <  '+sideLabel()+'  >',RW/2,RH-41,'#ffd296','center',7);
   const d=DEPLOY,hov=uiX>d.x&&uiX<d.x+d.w&&uiY>d.y&&uiY<d.y+d.h;U.fillStyle=hov?'#a82a18':'#7a1c10';U.fillRect(d.x,d.y,d.w,d.h);U.fillStyle='#e8c050';U.fillRect(d.x,d.y,d.w,1);bigText('DEPLOY',RW/2,d.y+16,'#fff',14);}
 function drawUI(){drawUI0();if(CIN.on&&!MENU.has(state)){U.clearRect(0,0,RW,RH);drawBars();if(!MOBILE)drawSub();}else if(!MENU.has(state)){drawFlash();drawBars();}}
 function drawUI0(){
@@ -1356,6 +1504,7 @@ function drawUI0(){
   if(hurtFlash>0){U.fillStyle=`rgba(160,0,0,${hurtFlash*0.5})`;U.fillRect(0,0,RW,RH);}
   if(P.alive&&P.hp<35){U.fillStyle=`rgba(90,0,0,${(0.35-P.hp/100)*(0.6+Math.sin(T*6)*0.3)})`;U.fillRect(0,0,RW,RH);}
   drawMarkers();drawDmg();if(P.alive){drawCrosshair();drawHitmark();}
+  drawMelee();
   if(MOBILE)return;
   MS.objectives().filter(o=>!o.h).slice(-3).forEach((o,i)=>smallText((o.d?'[X] ':'[ ] ')+o.t,5,12+i*9,o.d?'#8f8':'#f0e0b0','left',7));
   drawStageUI();
@@ -1454,6 +1603,7 @@ function cinTick(dt){const C=CIN;if(!C.on)return;const sh=C.shots[C.i];if(!sh){c
 function fastForward(){
   const checkpoint=CK;
   FF=true;
+  if(checkpoint.city)Object.assign(MS.f,{route:checkpoint.city.route,warned:checkpoint.city.warned});
   for(let i=0;i<checkpoint.idx;i++){
     const stage=MS.stages[i];
     stage.init?.(stage);
@@ -1473,6 +1623,16 @@ function fastForward(){
     shake=0;
     shells.length=0;
   }
+  if(checkpoint.city){
+    checkpoint.city.units.forEach((saved,i)=>{
+      const u=units[i];
+      Object.assign(u,saved,{deathT:saved.dead?2:0,contact:saved.contact&&{...saved.contact}});
+      if(saved.callAt>0)u.callAt=T+saved.callAt;
+    });
+    MS.f.warned=checkpoint.city.warned;MS.f.approachClear=checkpoint.city.approachClear;
+  }
+  checkpoint.sentries?.forEach((saved,i)=>Object.assign(MS.f.sentries[i],saved,{deathT:saved.dead?2:0}));
+  if(checkpoint.backup)sasSwitch(MS.f.backup);
   checkpoint.use=false;
 }
 // ---- destruction
@@ -1881,6 +2041,13 @@ function tree(x,z,pine=false){
   crown.scale.set((pine?4.5:1.18)*size,(pine?6.8:0.83)*size,(pine?4.5:0.95)*size);
   crown.rotation.y=hash(z*7,x*7)*Math.PI;
   LG.add(crown);
+  if(!pine&&MS.act===4){
+    for(const side of [-1,1]){
+      const limb=crown.clone();
+      limb.position.x+=side*1.24*size;limb.position.y-=size*(side>0?.65:1.2);
+      limb.position.z+=side*.85*size;limb.scale.multiplyScalar(.7);LG.add(limb);
+    }
+  }
 }
 function addLight(x,y,z,col,int,dist){const l=new THREE.PointLight(col,int,dist,1.4);l.position.set(x,y,z);LG.add(l);return l;}
 function fireBarrel(x,z,light=true){const y=getH(x,z);addBox(0.7,1.0,0.7,x,y-0.1,z,MAT.fuel,{kind:'metal',sc:1});emitters.push({x,y:y+1.3,z,t:0,rate:0.14,fire:true});if(light)addLight(x,y+2,z,0xff8a40,22,34);}
@@ -1906,19 +2073,70 @@ function destroyTarget(t){if(t.destroyed)return;t.beforeDestroy?.();t.destroyed=
   if(FF)return;
   emitters.push({x:t.x,y:t.y+1.2,z:t.z,t:0,rate:0.1,fire:true});if(MS.atmos.night)addLight(t.x,t.y+2,t.z,0xff8a40,26,36);
   msg((t.label||'FUEL DUMP')+' DESTROYED',3);explode(new V3(t.x,t.y+0.8,t.z),{r:9,dmg:120,src:'boom',bunkerR:0});}
-function noise(x,z,r){for(const u of units)if(!u.dead&&u.team==='de'&&!u.alert&&Math.hypot(u.x-x,u.z-z)<r)alertUnit(u,false);}
-function alertUnit(u,quiet){if(u.alert||u.dead)return;u.alert=true;sfx.voice(vol(u),R(0.9,1.15));u.excl=1.3;u.react=R(0.3,0.8)*DF().react;u.target=null;if(!quiet){stats.spotted++;msg('SPOTTED!',2);}
-  for(const o of units)if(!o.dead&&o.team==='de'&&!o.alert&&Math.hypot(o.x-u.x,o.z-u.z)<22)alertUnit(o,true);}
+function noise(x,z,r){
+  for(const u of units){
+    if(u.dead||u.team!=='de'||Math.hypot(u.x-x,u.z-z)>=r)continue;
+    if(!u.target)u.contact={x,z,until:T+7};
+    if(!u.alert){u.sus=Math.max(.45,u.sus);u.losT=0;}
+  }
+}
+function alertUnit(u,quiet){
+  if(u.alert||u.dead)return;
+  u.alert=true;sfx.voice(vol(u),R(.9,1.15));u.excl=1.3;u.losT=0;u.target=null;
+  if(!quiet){
+    u.contact={x:P.x,z:P.z,until:T+8};
+    u.callAt=T+.85;stats.spotted++;msg('SPOTTED!',2);
+  }
+}
+
 function stealthAI(u,dt){u.moving=false;
-  if(u.route&&u.route.length){if(u.pause>0)u.pause-=dt;else{const w=u.route[u.ri%u.route.length],dx=w.x-u.x,dz=w.z-u.z,d=Math.hypot(dx,dz);
+  if(u.contact&&T<u.contact.until){
+    u.faceA=Math.atan2(u.contact.x-u.x,u.contact.z-u.z);
+    if(u.mobile||u.route?.length)approachContact(u,u.contact.x,u.contact.z,dt,2.2);
+  }else if(u.route&&u.route.length){if(u.pause>0)u.pause-=dt;else{const w=u.route[u.ri%u.route.length],dx=w.x-u.x,dz=w.z-u.z,d=Math.hypot(dx,dz);
     if(d<0.7){u.ri++;u.pause=R(1,3.5);}else{moveUnit(u,dx/d*1.7*dt,dz/d*1.7*dt);u.anim+=dt*5;u.moving=true;u.faceA=Math.atan2(dx,dz);}}}
   else u.faceA=(u.baseA||0)+Math.sin(T*0.4+(u.seed||0))*0.9;
   u.losT-=dt;if(u.losT<=0){u.losT=0.2;let vis=0;
-    if(P.alive){const dx=P.x-u.x,dz=P.z-u.z,d=Math.hypot(dx,dz),rng=(P.crouch?7:P.spdNow>5?30:P.spdNow>1?17:11)*(MS.vis||1);
-      if(d<rng){const ang=Math.abs(angWrap(Math.atan2(dx,dz)-(u.faceA||0)));if((d<4||ang<1.15)&&los(eyeOf(u),new V3(P.x,P.y+P.eye-0.25,P.z)))vis=1.4-d/rng;}}
-    if(vis>0){u.sus=(u.sus||0)+vis*0.28;if(u.sus>=1)alertUnit(u,false);}else u.sus=Math.max(0,(u.sus||0)-0.12);}}
-function knife(){let b=null,bd=2.4;for(const u of units){if(u.dead||u.team!=='de'||u.alert)continue;const d=Math.hypot(u.x-P.x,u.z-P.z);if(d<bd){bd=d;b=u;}}
-  if(b){damageUnit(b,999,'player');sfx.thump(0.9);msg('SILENT KILL',1.2);P.throwT=0.3;}}
+    if(P.alive){const dx=P.x-u.x,dz=P.z-u.z,d=Math.hypot(dx,dz),rng=(P.crouch?14:P.spdNow>5?36:P.spdNow>1?25:20)*(MS.vis||1);
+      if(d<rng){const ang=Math.abs(angWrap(Math.atan2(dx,dz)-(u.faceA||0)));if((d<4||ang<1.15)&&los(eyeOf(u),new V3(P.x,P.y+P.eye-0.25,P.z)))vis=(1.4-d/rng)*(d<4 ? .65 : .32);}}
+    if(vis>0){u.sus=(u.sus||0)+vis;if(u.sus>=1)alertUnit(u,false);}else u.sus=Math.max(0,(u.sus||0)-0.12);}}
+function knifeTarget(){
+  let best=null,range=2.35;
+  for(const u of units){
+    if(u.dead||u.team!=='de')continue;
+    const dx=u.x-P.x,dz=u.z-P.z,d=Math.hypot(dx,dz);
+    if(d>=range||Math.abs(u.y-P.y)>1.35||-dx*Math.sin(P.yaw)-dz*Math.cos(P.yaw)<.58*d)continue;
+    if(los(new V3(P.x,P.y+P.eye,P.z),eyeOf(u))){range=d;best=u;}
+  }
+  return best;
+}
+function knife(){
+  if(P.slash>0||P.swapT>0||P.throwT>0)return;
+  P.slash=.46;P.fireCd=.46;P.reloadT=0;
+  nz(.16,1550,.07);
+  const u=knifeTarget();
+  if(!u)return;
+  const silent=!u.alert;
+  damageUnit(u,silent?999:46,'player');
+  if(!silent){u.stunnedUntil=T+.32;noise(P.x,P.z,9);}
+  else msg('SILENT KILL',1.2);
+  sfx.thump(.9);hitMark=.28;
+}
+function drawMelee(){
+  if(!P.alive||activeMount()||state!=='play')return;
+  if(!P.slash){
+    const u=knifeTarget();
+    if(u)smallText((MOBILE?'MELEE':'[F]')+(u.alert?' STRIKE':' SILENT KILL'),RW/2,RH/2+23,'#fff1be','center',8);
+    return;
+  }
+  const t=1-P.slash/.46,arc=Math.sin(t*Math.PI);
+  U.save();U.translate(355-184*t,300-120*arc);U.rotate(.95-2*t);
+  U.fillStyle='#212426';U.fillRect(-6,-4,12,72);U.fillRect(-18,-5,36,6);
+  U.beginPath();U.moveTo(-7,-5);U.lineTo(-7,-75);U.lineTo(5,-103);U.lineTo(7,-5);U.fillStyle='#abb7af';U.fill();
+  U.fillStyle='#f6f2d3';U.fillRect(4,-91,2,85);
+  for(let i=0;i<4;i++){U.fillStyle='#252921';U.fillRect(-15,5+11*i,32,12);U.fillStyle='#656854';U.fillRect(-13,6+11*i,28-i,7);}
+  U.restore();
+}
 
 // ---------------------------------------------------------------- 1. OMAHA BEACH
 const RP={sand:ramp([146,130,98]),wet:ramp([104,96,76]),sub:ramp([80,78,66]),shing:ramp([108,106,100]),grass:ramp([78,90,52]),dirt:ramp([108,94,66]),rock:ramp([104,98,88]),dgr:ramp([62,74,44])};
@@ -1979,7 +2197,11 @@ function gunPit(x,z){const y=getH(x,z),t={x,y,z,hp:150,destroyed:false,cs:[],ms:
   targets.push(t);return t;}
 // ---------------------------------------------------------------- STAGE ENGINE (chained story objectives)
 const RC={HQ:'#8fd0ff',CAPT:'#ffd070',SGT:'#a0e090',PVT:'#f0a0a0',PILOT:'#c0b0ff',NAVY:'#8fd0ff',ROWAN:'#e8cd94',VALE:'#9adddd',ENGINEER:'#ffdf96'};
-function radio(who,text){SG.rad.push({who,text,t:0,dur:2.4+text.length*0.05});}
+function radio(who,line){
+  const resolve=typeof line==='function'?line:null;
+  const text=resolve?resolve():line;
+  SG.rad.push({who,text,resolve,t:0,dur:2.4+text.length*.05});
+}
 const lab=s=>typeof s.label==='function'?s.label(s):s.label;
 const near=(x,z,r)=>Math.hypot(P.x-x,P.z-z)<r;
 const pt=(x,z,dy=3.5)=>new V3(x,Math.max(getH(x,z),WL)+dy,z);
@@ -1998,13 +2220,26 @@ function holdZone(base,x,z,r,secs,o={}){return Object.assign({base,radio:o.radio
 function plantAt(base,x,z,r,secs,o={}){return holdZone(base,x,z,r,secs,Object.assign({wave:null,barText:o.barText||'WORKING...'},o));}
 function waitFor(base,secs){return {base,label:base,test:()=>SG.st>=secs,mark:()=>[]};}
 function stageTick(dt){const S=MS.stages;if(!S)return;
-  if(!SG.cur&&SG.rad.length){SG.cur=SG.rad.shift();sfx.radio();}
-  if(SG.cur){SG.cur.t+=dt;if(SG.cur.t>=SG.cur.dur)SG.cur=null;}
+  if(!SG.cur&&SG.rad.length){
+    SG.cur=SG.rad.shift();
+    sfx.radio();
+  }
+  if(SG.cur){if(SG.cur.resolve)SG.cur.text=SG.cur.resolve();SG.cur.t+=dt;if(SG.cur.t>=SG.cur.dur)SG.cur=null;}
   if(SG.i>=S.length)return;const s=S[SG.i];
   if(SG.begun!==SG.i){SG.begun=SG.i;SG.st=0;SG.prog=0;SG.bar=null;if(s.cp!==false&&!P.heli&&SG.i>0){
     CK={mi:MI,idx:SG.i,x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:Math.max(P.hp,60),use:false};
     CK.loadout={slots:P.slots.map(item=>({...item})),wi:P.wi,nades:P.nades};
     CK.stats={...stats};
+    if(MS.id==='ski')CK.sentries=MS.f.sentries.map(u=>({dead:u.dead,hp:u.hp,alert:u.alert,x:u.x,z:u.z,ri:u.ri}));
+    if(MS.id==='dead-channel')CK.backup=MS.f.backup.on;
+    // Stage replay recreates the street, response group and brake guards in spawn order.
+    if(MS.id==='glass-quarter'){
+      CK.city={route:MS.f.route,warned:MS.f.warned,approachClear:MS.f.approachClear,units:units.map(u=>({
+        x:u.x,y:u.y,z:u.z,hp:u.hp,dead:u.dead,alert:u.alert,ri:u.ri,faceA:u.faceA,
+        callAt:Math.max(0,(u.callAt||0)-T),
+        contact:u.contact&&{...u.contact,until:Math.max(0,u.contact.until-T)}
+      }))};
+    }
     CK.levelSeed=checkpointSeed;
     if(MS.id==='drop'||MS.id==='ski')CK.stealthAlarm=MS.f.stealthAlarm;
   }if(s.init)s.init(s);(s.radio||[]).forEach(r=>radio(r[0],r[1]));if(SG.i>0||s.announce)msg('OBJECTIVE: '+s.base,3.5);}
@@ -2247,6 +2482,10 @@ function buildDrop(){const F=MS.f;
   F.bridge=makeBridge(0,-69,-97,1.5,6);F.truck=makeTruck();F.truck.position.set(0,2.0,-130);F.truck.visible=false;
   F.fl=[addLight(0,60,0,0xfff0c0,0,190),addLight(0,60,0,0xfff0c0,0,190)];F.fl.forEach(l=>{l.userData={};});}
 function tickDrop(dt){const F=MS.f;
+  if(F.signal){
+    const on=SG.i===1&&T%3<.7&&T%.4<.21;
+    F.signal.visible=on;F.signalLight.intensity=on?10:0;
+  }
   F.ft=(F.ft??3)-dt;if(F.flaresOn&&F.ft<=0){F.ft=R(8,12);F.fi=((F.fi||0)+1)%2;F.fl[F.fi].userData={x:P.x+R(-45,45),z:P.z+R(-45,45),y:72,t:0};}
   for(const L of F.fl){const d=L.userData;if(d.t===undefined){L.intensity=0;continue;}d.t+=dt;d.y-=3.6*dt;L.position.set(d.x,d.y,d.z);L.intensity=clamp(120-d.t*11,0,120);PS.glow.add(d.x,d.y,d.z,0,0,0,0.06,[1,0.95,0.8],0);if(d.t>11)L.userData={};}}
 function spawnDZ(){const F=MS.f,G=(k,x,z,o={})=>spawnUnit('de',k,x,z,Object.assign({alert:false,sus:0,seed:R(0,6),baseA:R(-0.8,0.8)},o));
@@ -2284,8 +2523,10 @@ function bridgeBlow(){const F=MS.f;
    ()=>{collapse(F.bridge,{seq:0.03});noise(0,-100,95);setMood('tense');});}
 const STG_DROP=[
   {base:'JUMP',label:'JUMP',cp:false,init:()=>dropIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
-  {base:'FIND SGT MACK',label:'FIND SGT MACK',announce:true,cp:false,init:()=>{const F=MS.f;F.mack=spawnUnit('us','ally',-6,126,{state:'wait',waitT:Infinity,hp:400});},
-   test:()=>near(MS.f.mack.x,MS.f.mack.z,6),mark:()=>[pt(MS.f.mack.x,MS.f.mack.z,2.7)],radio:[['CAPT','Pathfinders are scattered. Find your sergeant and regroup.'],['MACK','Walsh! Over here, keep your head down!']],
+  {base:'FIND SGT MACK',label:'FIND SGT MACK',announce:true,cp:false,init:()=>{const F=MS.f;F.signal=addBox(.19,.2,.16,-6,getH(-6,126)+1.4,126.26,SAS_MAT.lit,{col:false}).m;
+    F.signalLight=addLight(-6,getH(-6,126)+1.45,126.55,0xffbd75,0,6);
+    F.mack=spawnUnit('us','ally',-6,126,{state:'wait',waitT:Infinity,hp:400});},
+   test:()=>near(MS.f.mack.x,MS.f.mack.z,6),mark:()=>[pt(MS.f.mack.x,MS.f.mack.z,2.7)],radio:[['CAPT','Look for Mack’s double flash across the water.'],['MACK','Walsh! Over here, keep your head down!']],
    done:()=>{MS.f.mack.state='hold';planAlly(MS.f.mack);radio('MACK','Radio pack by the farm. Look for the amber light.');}},
   goTo('RECOVER THE RADIO PACK',26,78,4,{radio:[['MACK','Stay out of the open water. The Krauts will hear you splashing.']],done:()=>{
     const {pack,lamp,glow}=MS.f.pack;
@@ -2294,7 +2535,7 @@ const STG_DROP=[
     lamp.visible=false;
     glow.intensity=0;
     radio('HQ','Radio check. A flak gun at the farm is keeping the transports away.');
-    radio('HQ',MOBILE?'Tap Swap for the silenced Colt.':'Switch to the silenced Colt to stay quiet.');
+    radio('HQ',stealthTip);
   }}),
   destroyT('DESTROY THE FLAK GUN',()=>[MS.f.flak],{done:()=>{radio('MACK','Hear that? That is the sound of a Dakota. Light the zone, now!');sfx.plane(0.8);setMood('calm');}}),
   {base:'LIGHT THE DROP ZONE BEACONS',label:()=>`LIGHT THE DROP ZONE BEACONS ${MS.f.beacons.filter(b=>b.lit).length}/3`,
@@ -2434,7 +2675,11 @@ const STG_HOUR=[
    skip:()=>{MS.f.p.arrived=true;},radio:[['LT','Stay aboard until we reach the shallows.'],['PRIVATE','Sweet mother of... they are shooting at the boats!']],done:()=>hourLand()},
   goTo('REACH THE SEAWALL',BRX,-33,9,{radio:[['LT','Get off the beach! The beach is death - the water is death. Go to the wall!'],['SGT','Use the hedgehogs for cover!']],init:()=>{MS.f.under=true;}}),
   plantAt('BLOW THE SEAWALL',BRX,-37,5,7,{barText:'PLACING BANGALORE...',every:10,firstWave:4,wave:()=>wave(3,BRX,-70,16),radio:[['SGT','Bangalore torpedo, here! Cover me while I set it!']],
-   done:()=>{collapse(MS.f.seg,{dir:[0,-1],seq:0.02});gaps.push(BRX);radio('SGT','Fire in the hole!');}}),
+   done:()=>{collapse(MS.f.seg,{dir:[0,-1],seq:0.02});gaps.push(BRX);radio('SGT','Fire in the hole!');
+     if(!FF){
+       for(const dx of [-3,-1,1,3])spawnUnit('us','ally',BRX+dx,-26,{state:'run',wp:[{x:BRX,z:-34},{x:BRX,z:-43},{x:BRX+dx*2,z:-51}]});
+       radio('PRIVATE','There’s our gap! Second wave, through the wall!');
+     }}}),
   {base:'SILENCE THE CENTRE BUNKER',label:'SILENCE THE CENTRE BUNKER',radio:[['LT','Bunker B is chewing up the whole company. Grenade the slit!']],
    init:()=>{MS.f.under=false;},test:()=>{const b=bunkers[1];return b.silenced||b.destroyed||(b.gunner&&b.gunner.dead);},mark:()=>[bunkers[1].slit.clone().add(new V3(0,1.5,0))],skip:()=>{const b=bunkers[1];b.silenced=true;if(b.gunner)damageUnit(b.gunner,999,'boom');},
    done:()=>navalCin()},
@@ -2933,6 +3178,17 @@ function paintSki(wx,wz,h,p,n,b){
 function makeV1(){const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0x4a5048,flatShading:true});const b=(w,h,l,x,y,z)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);q.position.set(x,y,z);g.add(q);};b(0.9,0.9,7,0,0,0);b(5,0.2,1.2,0,0,0.6);b(0.5,0.7,1.2,0,0.8,3);b(0.7,0.7,2,0,0.9,3.6);LG.add(g);return g;}
 const SKI_CHARGES_X=-4.5,SKI_CHARGES_Z=-88;
 function buildSki(){const F=MS.f;
+  // A lamp at the bend gives the first patrol a silhouette and the player cover.
+  for(let z=115;z>=50;z-=7){
+    for(const side of [-1,1])tree(skiTrack(z)+side*(5+hash(z,side)*5),z,hash(z,3)>.55);
+  }
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const x=side*(6+i*1.7),z=47+side*4;
+      addBox(1.6,.84,.84,x,getH(x,z),z,MAT.crate,{kind:'wood'});
+    }
+  }
+  fireBarrel(-5,38);
   for(let t=0,n=0;t<1500&&n<130;t++){const x=R(-84,84),z=R(-150,150);if(Math.hypot(x,z+100)<30||Math.abs(x-skiTrack(z))<3.7||(Math.abs(x-30)<7&&Math.abs(z+40)<7)||Math.hypot(x+8,z-125)<9)continue;tree(x,z);n++;}
   const ry=getH(0,-90);
   capStart();
@@ -3002,8 +3258,10 @@ function skiBlow(){
 function skiEnd(){const F=MS.f;cinematic([{d:5,from:()=>[P.x,P.y+1.9,P.z],look:()=>F.truck.position,fov:66,mood:'triumph',sub:'The launch site is out of action. Get aboard.',who:'MAJOR'},{d:3,from:()=>[P.x,P.y+2,P.z],look:[0,30,-40],fov:60}],()=>{F.fin=true;});}
 const STG_SKI=[
   {base:'BRIEF',label:'BRIEF',cp:false,init:()=>skiIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
-  goTo('INFILTRATE THE WOODS',0,70,10,{announce:true,radio:[['MAJOR',MOBILE?'Follow the track. Tap Swap for your silenced pistol.':'Follow the track. Switch to your silenced pistol.']]}),
-  killAll('ELIMINATE THE SENTRIES',()=>MS.f.sentries.filter(u=>!u.dead),{radio:[['MAJOR','Patrols on the track. Take them one at a time.']]}),
+  goTo('INFILTRATE THE WOODS',0,70,10,{announce:true,init:()=>radio('MAJOR',stealthTip)}),
+  {base:'PASS THE PATROL',label:'SLIP PAST OR CLEAR THE SENTRIES',
+   radio:[['MAJOR','Watch the lamp. Slip past the patrol or take them quietly.']],
+   test:()=>P.z<0||MS.f.sentries.every(u=>u.dead),mark:()=>[pt(10,-2,2)]},
   {base:'STEAL THE LAUNCH DOCUMENTS',label:'STEAL THE LAUNCH DOCUMENTS',
    radio:[['MAJOR','The plans are on the desk inside the lit hut.']],
    test:()=>near(MS.f.plans.x,MS.f.plans.z,1.1),
@@ -4019,6 +4277,12 @@ function sasBuilding(x,z,w,d,name,material,{openBack=false}={}){
 }
 function sasVan(x,z,colour){
   const base=getH(x,z),b=addBox(2.7,1.65,5.4,x,base+.33,z,colour,{kind:'metal'});
+  for(const side of [-1,1]){
+    addBox(1.07,.63,.06,x+side*.6,base+1.19,z+2.72,SAS_MAT.glass,{col:false});
+    addBox(.21,.07,.08,x+side*.18,base+1.02,z+2.73,SAS_MAT.black,{col:false});
+  }
+  addBox(2.72,.17,.18,x,base+.35,z+2.76,SAS_MAT.steel,{col:false});
+  addBox(.62,.2,.07,x,base+.65,z+2.73,SAS_MAT.cream,{col:false});
   addBox(2.64,.92,3.45,x,base+1.98,z-.78,colour,{col:false});
   addBox(2.48,.67,.08,x,base+2.02,z-2.53,SAS_MAT.glass,{col:false});
   addBox(2.5,.16,.18,x,base+.56,z-2.78,SAS_MAT.steel,{col:false});
@@ -4134,6 +4398,8 @@ function buildSasDock(){
   for(const dx of [-1.1,1.1])addBox(.14,3.6,.17,-9+dx,getH(-9,96),96,SAS_MAT.steel,{col:false});
   sasSign('PORT ACCESS',-9,getH(-9,96)+3.25,96.15,3.1,.7);
   F.control=sasTerminal(DOCK_CONTROL.x,DOCK_CONTROL.z);
+  F.backup=sasTerminal(21,-46);
+  sasSign('BACKUP / 07',21,getH(21,-46)+1.7,-46,2.9,.48);
   F.record=sasTerminal(DOCK_RECORD.x,DOCK_RECORD.z);
   F.recorder=addBox(.46,.14,.31,DOCK_RECORD.x,getH(DOCK_RECORD.x,DOCK_RECORD.z)+1.02,DOCK_RECORD.z,SAS_MAT.black,{col:false}).m;
   for(const [x,w] of [[-25,42],[30.5,53]]){
@@ -4145,7 +4411,7 @@ function buildSasDock(){
   F.gateLamp=addBox(.39,.2,.13,4.48,2.58,35.31,SAS_MAT.redLamp,{col:false}).m;
   F.gateSign=sasSign('GATE 03',0,1.9,35.235,3,.55);
   for(const x of [-3.3,3.3])for(let z=100;z>-58;z-=9)sasLine(x,z,.12,3,SAS_MAT.amber);
-  for(const [x,z] of [[-4,104],[7,88],[-22,58],[5,37],[-19,5],[23,-38],[-39,-70]])sasLamp(x,z,{warm:z!==104,wet:true});
+  for(const [x,z] of [[-8,99],[-13,83],[-17,68],[-4,104],[7,88],[-22,58],[5,37],[-19,5],[23,-38],[-39,-70]])sasLamp(x,z,{warm:z!==104,wet:true});
   sasVan(16,99,SAS_MAT.navy);sasVan(-26,18,SAS_MAT.ochre);sasVan(26,-54,SAS_MAT.cream);
   sasCrane(-27,15);sasCrane(-28,-35);
   const hull=makeShip();hull.position.set(-65,WL-.42,-28);hull.rotation.y=.05;hull.scale.set(1.42,1.15,1.9);
@@ -4164,6 +4430,7 @@ function sasDockRecord(){
   const F=MS.f;
   sasSwitch(F.record);
   F.recorder.visible=false;
+  if(!FF){tramBell();radio('RECORDING','Seven to Harbour. Power cut. We have passengers aboard.');}
 }
 function spawnSasDock(){
   const F=MS.f;
@@ -4177,6 +4444,11 @@ function spawnSasDock(){
 }
 function tickSasDock(){
   MS.f.rain(T);
+  const f=MS.f;
+  if(!f.backup.on&&near(21,-46,1.75)&&!CIN.on){
+    sasSwitch(f.backup);sfx.pick();
+    radio('VALE','Clean copy. Their patrol uses the east arcade.');
+  }
   if(MS.f.boat.visible)MS.f.boat.position.y=WL+.07+Math.sin(T*1.9)*.08;
 }
 function sasDockOutro(){
@@ -4192,16 +4464,16 @@ function sasDockOutro(){
         return false;
       })},
     {d:3,from:[-54,6.3,-96],to:[-58,8.1,-95],look:()=>[-48,1,b.position.z],fov:61,
-      who:'VALE',sub:'The recorder names a relay engineer. We find her before they do.'},
+      who:'VALE',sub:'They shut down the evacuation channel. Find the engineer at Aster Clinic.'},
   ],()=>{F.fin=true;});
 }
 const STG_SAS_DOCK=[
   sasBrief([{d:5,from:[-38,7,117],to:[-13,3.6,106],look:[-12,6,61],fov:71,mood:'tense',
-    who:'ROWAN',sub:'Shadow Tide. SAS team on the quay. The freight recorder is inside Dispatch.'}]),
+    who:'HARBOUR',sub:'Aster line, do you read? Two bells if you can hear me.'}]),
   goTo('REACH PORT CONTROL',-20,56,5,{announce:true,radio:[['VALE','Follow the lights on the left side of the gate.']]}),
   plantAt('OPEN THE FREIGHT GATE',DOCK_CONTROL.x,DOCK_CONTROL.z,2.6,3,{barText:'GATE CONTROL',done:()=>openSasDock()}),
   killAll('CLEAR THE CONTAINER YARD',()=>MS.f.yard.filter(u=>!u.dead),{radio:[['ROWAN','The gate is open. Dispatch is beyond the second crane.']]}),
-  plantAt('RECOVER THE RECORDER',DOCK_RECORD.x,DOCK_RECORD.z,2.3,3.3,{barText:'COLLECTING RECORDER',done:()=>sasDockRecord()}),
+  plantAt('RECOVER THE RECORDER',DOCK_RECORD.x,DOCK_RECORD.z,2.3,3.3,{barText:'COLLECTING RECORDER',radio:[['VALE','Optional backup in the back right corner. Amber panel.']],done:()=>sasDockRecord()}),
   goTo('REACH THE LOWER QUAY',DOCK_EXIT.x,DOCK_EXIT.z,5,{radio:[['VALE','The launch is coming in on the water side.']]}),
   holdZone('HOLD FOR THE LAUNCH',DOCK_EXIT.x,DOCK_EXIT.z,11,17,{barText:'LAUNCH APPROACHING',every:7,firstWave:3,
     wave:()=>sasHostiles([[-28,-60],[-19,-66],[-31,-92]],true),done:()=>{MS.f.boat.visible=true;}}),
@@ -4209,7 +4481,7 @@ const STG_SAS_DOCK=[
 ];
 
 const CITY_CLINIC={x:14,z:26};
-const CITY_ESCORT_ROUTE=[[14,22],[14,15],[14,10],[6,4],[6,-14],[-7,-27],[-7,-45]];
+
 function hgtSasCity(x,z){
   return .62+(vnoise(x*.042,z*.036)-.5)*.46+6*sstep(clamp((Math.abs(x)-64)/32,0,1));
 }
@@ -4279,7 +4551,7 @@ function buildSasCity(){
     addBox(.58,.13,1.28,x,y+.54,29,SAS_MAT.facade,{col:false});
   }
   sasPlanter(9.8,30,1.4);sasPlanter(20.4,30,1.6);
-  for(const [x,z] of [[-7,92],[8,75],[-7,44],[9,17],[-9,-10],[9,-27],[-13,-43],[1,-56]]){
+  for(const [x,z] of [[-7,92],[8,75],[-7,44],[9,20],[-11,-10],[9,-27],[-13,-43],[1,-56]]){
     sasPlanter(x,z);
     if(x<0)tree(x,z-2);
   }
@@ -4306,52 +4578,201 @@ function buildSasCity(){
   addBox(7.4,.7,.55,-7,y,-49.4,SAS_MAT.cream);
   addBox(6.8,1.79,.12,-7,y+.71,-49.9,SAS_MAT.glass,{col:false});
   sasSign('ASTER TRAM',-7,y+3.43,-45.95,5.1,.65);
+  buildAsterLine();
   for(const [x,z] of [[-15,-36],[12,-32],[3,-45],[-3,-58]])sasBarrier(x,z,2.7);
+}
+// Aster line. Keep the centre aisle clear between the two clinic entrances.
+function buildAsterLine(){
+  const F=MS.f,M=SAS_MAT,y=getH(14,26);
+  const trim=(w,h,d,x,b,z,mat)=>addBox(w,h,d,x,b,z,mat,{col:false}).m;
+  // Recesses, shop shutters, fabric awnings and illuminated upper flats.
+  capStart();
+  for(const [x,z,side] of [[-9.5,96,1],[12,99,-1],[-9,58,1],[11.5,55,-1],[-10,23,1],[-10,-5,1]]){
+    for(let i=-1;i<=1;i++){
+      const a=x+side*.25,k=z+i*5,h=getH(a,k);
+      trim(.3,2.7,4.3,a,h,k,M.navy);
+      trim(.34,1.6,3.8,a,h+.68,k,i?M.glass:M.steel);
+      for(let j=-3;j<=3;j++)trim(1.9,.19,.59,x+side*.92,h+2.84,k+j*.59,j%2?M.cream:M.red);
+      for(const j of [-1,1])trim(.42,2.68,.17,a,h,k+j*2,M.bronze);
+      if(i===1)trim(.2,1.1,1.4,a,h+4.16,k,M.lit);
+    }
+  }
+  for(const side of [-1,1]){
+    const x=14+side*3.8;
+    addBox(4.2,2.85,.18,x,y,27,M.facade);
+    trim(3.9,.17,.21,x,y+1.1,27,M.blue);
+    trim(2.9,1,.22,x,y+1.42,27,M.glass);
+    addBox(1.6,1.1,.6,x,y,25,M.navy);
+    for(let i=0;i<3;i++)trim(1.45,.27,.05,x,y+.08+i*.33,25.31,M.cream);
+    trim(1.7,.06,.65,x,y+1.1,25,M.steel);
+    trim(.35,.33,.26,x,y+1.16,25,M.white);
+    trim(1.7,.08,.24,x,y+3.78,27,M.lit);
+    for(const k of [30,22])trim(.12,.12,5,14+side*1.65,y+.06,k,M.ochre);
+  }
+  trim(1.8,.53,.15,14,y+4.7,33.4,M.redLamp);
+  trim(.53,1.8,.15,14,y+4.06,33.4,M.redLamp);
+  trim(1.9,.53,.14,8.3,y+4.9,32,M.redLamp);
+  trim(.53,1.9,.14,8.3,y+4.2,32,M.redLamp);
+  trim(.12,5,.12,8.3,y,32,M.steel);
+  for(let z=-32;z<=10;z+=4){
+    for(const x of [-6.8,5.5])trim(.085,.03,4,x,getH(x,z)+.03,z,M.ochre);
+  }
+  batchBuilding(capEnd(),0,0,0);
+  sasSign('WARD 02',10.3,y+2.68,27.14,2.6,.45);
+  sasSign('DISPENSARY',17.7,y+2.68,27.14,3,.45);
+  sasSign('ASTER   +   80 M  >',3,getH(3,91)+1.9,91,4,.85,'#733f39');
+  sasBarrier(3,90,5);sasBarrier(-2,59);sasBarrier(3,5,4);
+  sasVan(-5,18,M.cream);
+  // Amber conduit links the switch boxes to the emergency feed.
+  for(const x of [11,17]){
+    trim(.065,1.9,.08,x,y+.98,20.88,M.ochre);
+    trim(.065,.08,1.85,x,y+2.8,20,M.ochre);
+    trim(2.65,.62,.09,x,y+2.05,19.23,M.steel);
+  }
+  F.breakers=[sasTerminal(11,21),sasTerminal(17,21)];
+  sasSign('COURT / WEST',11,y+2.35,19.3,2.6,.5);
+  sasSign('ARCADE / EAST',17,y+2.35,19.3,2.6,.5);
+  // Distinct cover silhouettes and sight lines in each lane.
+  for(const [x,z] of [[-12,13],[-14,7],[-16,10],[-17,-21],[-12,-24]])tree(x,z);
+  for(const z of [8,-4,-16]){
+    addBox(.6,3,.62,10,getH(10,z),z,M.cream);
+    sasSign('ASTER ARCADE',9,getH(9,z)+2.68,z+.35,3,.5,'#623b31');
+  }
+  F.routeLights=[];
+  for(const x of [-7,6])for(const z of [12,1,-11,-22]){
+    const h=getH(x,z);
+    addBox(.12,2.4,.12,x,h,z,M.steel);
+    F.routeLights.push({east:x>0,mesh:trim(.24,.46,.24,x,h+2.25,z,M.black)});
+    if(x>0)trim(4,.14,10.8,8,h+2.9,z,M.navy);
+    else sasPlanter(-5.1,z,2.2);
+  }
+  F.brake=sasTerminal(2,-34);
+  sasSign('BRAKE',2,getH(2,-34)+1.6,-34,2,.45);
+  // Stranded car. Board through the centre door once the brake releases.
+  const h=getH(-6,-40);
+  for(const z of [-41,-39])trim(30,.065,.12,-5,h+.01,z,M.steel);
+  addBox(13,.25,3,-6,h,-40,M.steel);
+  addBox(13,.24,3.2,-6,h+3.15,-40,M.cream);
+  addBox(13,3,.14,-6,h+.2,-41.45,M.navy);
+  for(const side of [-1,1]){
+    addBox(.16,3,3,-6+side*6.4,h+.22,-40,M.red);
+    const x=-6+side*3.75;
+    addBox(5.5,2.94,.18,x,h+.22,-38.55,M.red);
+    trim(5.5,.17,.22,x,h+1.25,-38.55,M.cream);
+    addBox(4,.48,.7,x,h+.25,-40.9,M.ochre);
+    for(let i=-1;i<=1;i++)trim(1.48,1.1,.22,x+i*1.75,h+1.58,-38.54,M.glass);
+  }
+  for(const x of [-11.5,-.5]){
+    trim(.44,.25,.1,x,h+.76,-38.4,M.lit);
+    for(const dx of [-.7,.7])trim(.85,.52,.18,x+dx,h,-38.43,M.black);
+    trim(1.9,.11,.23,x,h+.49,-38.4,M.steel);
+  }
+  trim(12.8,.1,.24,-6,h+2.86,-38.5,M.cream);
+  trim(2,.38,.2,-6,h+3.35,-38.64,M.black);
+  F.door=addBox(2,2.72,.18,-6,h+.25,-38.55,M.steel);
+  F.doorTrim=[];
+  for(const dx of [-.46,.46]){
+    F.doorTrim.push(trim(.68,1.12,.23,-6+dx,h+1.48,-38.55,M.glass));
+    F.doorTrim.push(trim(.07,.49,.25,-6+dx*.32,h+.88,-38.55,M.cream));
+  }
+  F.carLamp=trim(1.9,.15,.24,-6,h+2.98,-38.5,M.redLamp);
+  sasSign('07  /  HARBOUR',-6,h+3.54,-38.45,4,.55);
+}
+function tramBell(){
+  if(FF)return;
+  for(const delay of [0,.42]){
+    tn(.75,845,839,.14,delay);tn(.44,1697,1678,.045,delay);
+  }
 }
 function spawnSasCity(){
   const F=MS.f;
-  sasSquad([[-2,122],[3,126],[-5,130]]);
-  F.street=sasHostiles([[-5,87],[4,80],[-8,69],[7,67],[-3,51],[9,43]]);
-  F.plaza=sasHostiles([[-18,-32],[16,-29],[2,-50],[-19,-56],[11,-61],[23,-49]]);
-  F.engineer=spawnUnit('us','ally',14,25,{escort:true,state:'wait',waitT:999,art:'engineer'});
+  F.team=sasSquad([[-2,122],[3,126],[-5,130]]);
+  F.street=sasHostiles([[-3,85],[5,76],[-6,69],[6,64],[-4,49],[8,43]],true);
+  F.street.forEach((u,i)=>Object.assign(u,{alert:false,ri:0,pause:0,
+    route:[{x:u.x,z:u.z+(i%2?3:-3)},{x:u.x,z:u.z}]}));
+  // A search of the ward is already underway. There's room to avoid it by the rear door.
+  const searcher=spawnUnit('de','modernSmg',10,31,{alert:false,mobile:true,ri:0,pause:1,
+    route:[{x:14,z:31},{x:14,z:28.5},{x:10,z:28.5},{x:10,z:31}]});
+  F.street.push(searcher);
+  F.engineer=spawnUnit('us','ally',14,23,{escort:true,state:'wait',art:'engineer'});
+  F.routes={west:[[14,17],[2,15],[-8.1,9],[-8.1,-17],[-6,-26],[-4,-36]],
+    east:[[14,17],[7.7,12],[7.7,-18],[3,-26],[-6,-32],[-4,-36]]};
   sasSupplies([[6,96,'ammo'],[-7,58,'med'],[14,31,'ammo'],[9,-9,'med'],[-11,-42,'ammo']]);
 }
+function powerLine(){
+  const F=MS.f,east=F.route==='east';
+  sasSwitch(F.breakers[east?1:0]);
+  for(const l of F.routeLights)if(l.east===east)l.mesh.material=SAS_MAT.green;
+  F.escortIndex=0;
+  F.response=sasHostiles(east?[[3,-13],[-4,-22],[10,-26]]:[[-3,-23],[5,-27]],true);
+  if(F.warned&&!(SAVE.backup&&!east))F.response.push(...sasHostiles([[-9,-31],[9,-36],[-2,-33]],true));
+  if(!FF){
+    tramBell();
+    radio('VALE',east?'Arcade lights are up. They can see us too.':'West court. Stay by the green lamps.');
+    if(F.warned&&SAVE.backup&&!east)radio('ROWAN','The recording was right. They’re waiting on the wrong side.');
+    else if(F.warned)radio('ROWAN','Patrol got a call out. Expect company at the tram.');
+  }
+}
 function tickSasEscort(dt){
-  const F=MS.f,u=F.engineer,next=CITY_ESCORT_ROUTE[F.escortIndex],close=near(u.x,u.z,14);
+  const F=MS.f,u=F.engineer,next=F.routes[F.route][F.escortIndex];
   u.moving=false;
-  if(!next||!close)return;
+  if(!next||(!near(u.x,u.z,14)&&!(F.stall>2&&near(...next,3))))return;
   const dx=next[0]-u.x,dz=next[1]-u.z,d=Math.hypot(dx,dz);
   if(d<.34){F.escortIndex++;return;}
-  const step=Math.min(d,dt*3.55),oldX=u.x,oldZ=u.z;
+  u.faceA=Math.atan2(dx,dz);
+  const step=Math.min(d,dt*3.1),ox=u.x,oz=u.z;
   u.y=moveUnit(u,dx/d*step,dz/d*step);
-  u.moving=Math.hypot(u.x-oldX,u.z-oldZ)>.005;
+  u.moving=Math.hypot(u.x-ox,u.z-oz)>.005;
   u.anim+=dt*8;
+  F.stall=u.moving?0:(F.stall||0)+dt;
+  if(F.stall>2){
+    // Recover at a known clear waypoint only once the player has secured it.
+    if(near(...next,3)){u.x=next[0];u.z=next[1];u.y=getH(u.x,u.z);F.stall=0;}
+    else if(F.stall-dt<=2)radio('ENGINEER','Path blocked. Meet me at the next light.');
+  }
 }
-function finishSasEscort(){
-  const F=MS.f,[x,z]=CITY_ESCORT_ROUTE[CITY_ESCORT_ROUTE.length-1];
-  Object.assign(F.engineer,{x,z,y:getH(x,z),moving:false});
-  F.escortIndex=CITY_ESCORT_ROUTE.length;
+function openTram(){
+  const F=MS.f;
+  sasSwitch(F.brake);F.door.c.off=true;F.door.m.visible=false;F.doorTrim.forEach(m=>m.visible=false);
+  F.carLamp.material=SAS_MAT.green;
+  Object.assign(F.engineer,{x:-3,z:-40,y:getH(-3,-40)+.25});
+  tramBell();
 }
 function sasCityOutro(){
   const F=MS.f;
   cinematic([
-    {d:4.7,from:[-1,3,-42],to:[-3,2.2,-43],look:[-7,1.8,-46],fov:60,mood:'calm',
-      who:'ENGINEER',sub:'I can restore the coastal relay. Both terminals have to be brought back online.'},
-    {d:3.6,from:[-13,5,-54],to:[-19,6,-56],look:[-5,2,-33],fov:68,
-      who:'ROWAN',sub:'Vale will get you clear. We’re heading for the headland.'},
+    {d:4,from:[-5,2,-39],to:[-9,2,-39],look:[-6,2,-35],fov:65,mood:'calm',
+      who:'DRIVER',sub:'Harbour, this is Seven. Can anyone hear us?',ev:tramBell},
+    {d:5,from:[-1,5,-30],to:[-12,7,-27],look:[-6,2,-40],fov:60,
+      who:'ENGINEER',sub:'They cut the coast channel. Get both headland relays back and I can guide them home.'},
   ],()=>{F.fin=true;});
 }
 const STG_SAS_CITY=[
   sasBrief([{d:4.7,from:[-4,6,143],to:[1,3.1,123],look:[0,4,60],fov:64,mood:'tense',
-    who:'VALE',sub:'The clinic is still open. Our engineer is waiting inside.'}]),
-  killAll('CLEAR THE CLINIC APPROACH',()=>MS.f.street.filter(u=>!u.dead),{announce:true}),
-  goTo('FIND THE ENGINEER',14,26,3.2,{radio:[['ROWAN','Aster Clinic, on the right. Meet her inside.']]}),
-  {base:'ESCORT THE ENGINEER',label:()=>near(MS.f.engineer.x,MS.f.engineer.z,14)?'ESCORT THE ENGINEER TO THE TRAM':'STAY NEAR THE ENGINEER',
-    init:()=>{MS.f.escortIndex=0;},tick:(s,dt)=>tickSasEscort(dt),
-    test:()=>MS.f.escortIndex>=CITY_ESCORT_ROUTE.length,
-    mark:()=>[pt(MS.f.engineer.x,MS.f.engineer.z,2.6)],done:()=>finishSasEscort(),
-    radio:[['ENGINEER','I know a way to the tram shelter. Stay close or I’ll wait.']]},
-  killAll('SECURE THE TRAM SQUARE',()=>MS.f.plaza.filter(u=>!u.dead),{radio:[['VALE','The shelter is here. Clear the square so she can get out.']]}),
+    who:'VALE',sub:'The woman on the recording is inside Aster Clinic. Get her out.'}]),
+  goTo('REACH ASTER CLINIC',14,26,6.8,{announce:true,
+    radio:[['ROWAN','Use the street or circle to the back. Watch the patrol.']],
+    done:()=>{if(!FF)MS.f.approachClear=stats.spotted===0;tramBell();}}),
+  goTo('FIND THE ENGINEER',14,23,2.4,{init:()=>{
+    if(SAVE.backup)radio('ROWAN','Dispatch tape puts their reserve in the arcade. West is safer.');
+  },radio:[['ENGINEER','Wait. Two bells. That’s the driver. Seven is stranded.']]}),
+  {base:'POWER A ROUTE',label:'WEST COURT OR EAST ARCADE • HOLD NEAR SWITCH',
+    radio:[['ENGINEER','One circuit left. Pick a route and I’ll lead you.']],
+    tick:(s,dt)=>{
+      const F=MS.f,i=F.breakers.findIndex(b=>near(b.x,b.z,1.85));
+      if(i!==F.select)SG.prog=0;
+      F.select=i;
+      if(i>=0){SG.prog+=dt;F.route=i?'east':'west';}
+      SG.bar=i<0?null:SG.prog/2;SG.barT=i?'POWER ARCADE':'POWER COURT';
+    },
+    test:()=>SG.prog>=2,mark:()=>MS.f.breakers.map(b=>pt(b.x,b.z,2)),done:powerLine},
+  {base:'ESCORT TO THE TRAM',label:()=>near(MS.f.engineer.x,MS.f.engineer.z,14)?'FOLLOW THE ENGINEER':'REGROUP WITH ENGINEER',
+    tick:(s,dt)=>tickSasEscort(dt),test:()=>MS.f.escortIndex>=MS.f.routes[MS.f.route].length,
+    mark:()=>{const f=MS.f,u=f.engineer,n=f.routes[f.route][f.escortIndex];return f.stall>2&&n?[pt(...n,2)]:[pt(u.x,u.z,2.6)];},
+    done:()=>{const f=MS.f;Object.assign(f.engineer,{x:-4,z:-36,y:getH(-4,-36),moving:false,faceA:0});}},
+  plantAt('RELEASE THE BRAKE',2,-34,2,4,{barText:'RELEASING BRAKE',radio:[['VALE','Brake box by the front of the tram. I’ll cover you.']],
+    init:()=>sasHostiles([[8,-49],[-16,-42],[-1,-46]],true),done:openTram}),
+  goTo('BOARD TRAM SEVEN',-6,-40,1.3,{radio:[['ENGINEER','Centre door is open. Get aboard!']]}),
   {base:'THE HEADLAND',label:'THE HEADLAND',init:()=>sasCityOutro(),test:()=>MS.f.fin===true,mark:()=>[]},
 ];
 
@@ -4520,6 +4941,10 @@ function sasRelayOnline(){
   F.relays.forEach(sasSwitch);
   F.padLights.forEach(light=>{light.material=SAS_MAT.green;});
   F.online=true;
+  if(!FF){
+    radio('ENGINEER','Seven, this is Aster. The crossing is clear. Two bells if you hear me.');
+    after(3.5,tramBell);
+  }
 }
 function sasRidgeOutro(){
   const F=MS.f,h=F.transport;
@@ -4528,19 +4953,27 @@ function sasRidgeOutro(){
       who:'ROWAN',sub:'Everyone aboard. The relay is back on the air.',
       ev:()=>{h.mode='depart';h.elapsed=0;}},
     {d:5.2,from:[39,26,-54],to:[49,29,-78],look:[4,11,-99],fov:66,mood:'calm',
-      who:'VALE',sub:'Signal received. Good work out there. Shadow Tide is complete.'},
+      who:'VALE',sub:'Seven made the harbour. Everyone’s off. Bring our people home.'},
   ],()=>{F.fin=true;});
 }
 const STG_SAS_RIDGE=[
   sasBrief([{d:5.3,from:[22,8,128],to:[4,3.6,114],look:[-1,9,21],fov:70,mood:'calm',
-    who:'ROWAN',sub:'Two relay buildings above the bay. Once they’re online, we can call the aircraft.'}]),
-  goTo('REACH THE RIDGE ROAD',0,63,8,{announce:true}),
+    who:'ROWAN',sub:'Seven is rolling blind. Restore the channel before they reach the crossing.'}]),
+  goTo('REACH THE RIDGE ROAD',0,63,8,{announce:true,init:()=>{
+    if(SAVE.tramRoute)radio('ENGINEER',SAVE.tramRoute==='west'?'West circuit is holding. Bring the receiver back.':'Arcade circuit is failing. We need your transmitter.');
+  }}),
   killAll('CLEAR THE RELAY APPROACH',()=>MS.f.patrol.filter(u=>!u.dead),{radio:[['VALE','The access road leads straight to Relay A.']]}),
   {base:'RESTORE THE COASTAL RELAY',label:()=>`RESTORE THE COASTAL RELAY ${MS.f.relays.filter(relay=>relay.on).length}/2`,
     tick:(s,dt)=>{
       const relay=MS.f.relays.find(item=>!item.on&&near(item.x,item.z,2.5));
       SG.prog=relay?SG.prog+dt:0;SG.bar=relay?SG.prog/2.6:null;SG.barT='RESTORING SIGNAL';
-      if(relay&&SG.prog>=2.6){sasSwitch(relay);SG.prog=0;sfx.done();}
+      if(relay&&SG.prog>=2.6){
+        sasSwitch(relay);SG.prog=0;sfx.done();
+        if(MS.f.relays.some(r=>!r.on)){
+          if(relay===MS.f.relays[0])radio('DRIVER','Seven to Aster. We can hear you. Can you hear us?');
+          else{radio('VALE','Transmitter is live. Patrol coming up the service road.');sasHostiles([[5,-22],[7,-25],[9,-20]],true);}
+        }
+      }
     },
     test:()=>MS.f.relays.every(relay=>relay.on),mark:()=>MS.f.relays.filter(relay=>!relay.on).map(relay=>pt(relay.x,relay.z,1.9)),
     done:()=>sasRelayOnline(),radio:[['ROWAN','Restore both consoles. Either relay can come up first.']]},
@@ -4592,7 +5025,7 @@ const MISSIONS=[
    aggr:1,acc:0.8,squad:false,vis:1,height:()=>-90,pads:[],paint:(wx,wz,h,p,n)=>{TP.r=CL.a;TP.k=0.5+p*0.3;},craters:()=>{},build:buildFlak,spawn:spawnFlak,tick:tickFlak,start:{x:0,z:0,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'FINISH WITH OVER 50 HEALTH',test:()=>P.hp>50},winMsg:'BACK TO BASE',stages:STG_FLAK},
   {id:'ski',usArt:'ally_brit',short:'SKI SITE',name:'SKI SITE',loc:'PAS-DE-CALAIS - 12 AUGUST 1944, 23:40',par:1000,act:1,pal:['#3a3050','#8a8a7a','#222'],mood:'calm',mkey:7,
-   brief:['British commandos are sent to destroy a V-1 launch site.','Go in quiet: silenced pistol, knife, shadows.','Take the launch plans, burn the fuel and blow the ramp.','Then get out before the garrison wakes.'],
+   brief:['British commandos are sent to destroy a V-1 launch site.','Go in quiet. Choose the SD pistol or use your knife.','Take the launch plans, burn the fuel and blow the ramp.','Then get out before the garrison wakes.'],
    objs:['INFILTRATE, STEAL THE PLANS, BURN THE FUEL','BLOW THE RAMP AND ESCAPE'],
    atmos:{fog:0x14182a,near:8,far:150,hemi:[0x8aa0d0,0x262c3a,1.7],sun:[0xa8bcf0,1.1],sunPos:[-40,70,-30],zen:0x070c18,cL:0x2c3650,cD:0x121a2a,cover:0.55,stars:1,night:true,water:false,gun:1.6,dith:0.06},
    aggr:0.8,acc:0.8,squad:true,silPistol:true,vis:1,height:hgtSki,pads:[],paint:paintSki,craters:()=>{},build:buildSki,spawn:spawnSki,start:{x:0,z:134,yaw:0},
@@ -4651,14 +5084,14 @@ const MISSIONS=[
    objs:['OPEN THE FREIGHT GATE AND RECOVER THE RECORDER','REACH THE QUAY AND HOLD FOR THE LAUNCH'],
    atmos:{fog:0x34465c,near:19,far:185,hemi:[0xb6cfec,0x515865,2.18],sun:[0xb4cfff,.85],sunPos:[-38,33,54],zen:0x18283e,horizon:0x53637a,cL:0x65728b,cD:0x263744,cover:.87,night:true,water:true,gun:2.15,dith:.06},
    height:hgtSasDock,pads:[],paint:paintSasDock,craters:()=>{},build:buildSasDock,spawn:spawnSasDock,tick:tickSasDock,start:{x:0,z:112,yaw:0},
-   star3:{text:'FINISH WITH AT LEAST 75 HEALTH',test:()=>P.hp>=75},winMsg:'RECORDER SECURED',stages:STG_SAS_DOCK},
+   star3:{text:'SAVE THE BACKUP IN DISPATCH',test:()=>MS.f.backup.on},winMsg:'RECORDER SECURED',stages:STG_SAS_DOCK},
   {...SAS_TEAM,id:'glass-quarter',short:'GLASS QUARTER',name:'GLASS QUARTER',loc:'ASTER DISTRICT · 2026 · 16:40',par:610,
    pal:['#8cb6c5','#a38974','#4f6c73'],mood:'tense',mkey:6,
-   brief:['The recorder led the team to an engineer at Aster Clinic.','The neighbourhood’s tram route is the last way out of the district.','Stay close while she leads you through the courtyards.'],
-   objs:['REACH ASTER CLINIC AND FIND THE ENGINEER','ESCORT HER TO THE TRAM SHELTER'],
+   brief:['An engineer at Aster Clinic answered the last call.','Slip past the patrol or fight your way inside.','Restore power to a route and free the stranded tram.'],
+   objs:['FIND THE ENGINEER AND POWER AN ESCAPE ROUTE','RELEASE THE BRAKE AND BOARD TRAM SEVEN'],
    atmos:{fog:0xb4bfc1,near:30,far:190,hemi:[0xd6e5ed,0x776659,1.95],sun:[0xffdfb1,2.2],sunPos:[55,60,105],zen:0x6096b8,cL:0xf4e8d2,cD:0x91a6b1,cover:.43,water:false,gun:2.15,dith:.055},
    height:hgtSasCity,pads:[],paint:paintSasCity,craters:()=>{},build:buildSasCity,spawn:spawnSasCity,start:{x:0,z:120,yaw:0},
-   star3:{text:'FINISH WITH AT LEAST 75 HEALTH',test:()=>P.hp>=75},winMsg:'ENGINEER SAFE',stages:STG_SAS_CITY},
+   star3:{text:'REACH THE CLINIC UNDETECTED',test:()=>MS.f.approachClear},winMsg:'TRAM SEVEN FREE',stages:STG_SAS_CITY},
   {...SAS_TEAM,id:'last-light',short:'LAST LIGHT',name:'LAST LIGHT',loc:'KELD HEADLAND · 2026 · 05:50',waterCenter:50,par:660,
    pal:['#9db8c9','#5d7e63','#ecc285'],mood:'calm',mkey:9,
    brief:['The engineer’s instructions point to two relays on the headland.','Restore both consoles in either order and follow the green lamps to the pad.','Hold the landing zone and board the extraction helicopter.'],
@@ -4685,6 +5118,8 @@ const unlocked=i=>!MISSIONS[i].soon&&(i===0||MISSIONS[i].startsCampaign||SAVE.al
 let endInfo=null;
 function checkWin(){if(state!=='play'||!P.alive)return;if(MS.objectives().every(o=>o.d)){
     const s2=stats.time<MS.par,s3=MS.star3.test(),stars=1+(s2?1:0)+(s3?1:0);
+    if(MS.id==='dead-channel')SAVE.backup=MS.f.backup.on;
+    if(MS.id==='glass-quarter')SAVE.tramRoute=MS.f.route;
     endInfo={stars,s2,s3};SAVE.stars[MS.id]=Math.max(SAVE.stars[MS.id]||0,stars);saveGame();
     state='win';endT=0;msg(MS.winMsg,10);document.exitPointerLock?.();}}
 
@@ -4699,7 +5134,7 @@ function lock(){if(MOBILE)return;try{const r=wrap.requestPointerLock();if(r&&r.c
 function startFromBrief(){if(MS.forceGun)deploy();else state='loadout';}
 function selectMission(i){
   if(MISSIONS[i].soon)return;
-  CK=null;MI=i;MS=MISSIONS[i];campaignAct=MS.act;loadSel=0;
+  CK=null;MI=i;MS=MISSIONS[i];campaignAct=MS.act;loadSel=0;sideIndex=0;
   previewMission(MS);
   state='brief';
 }
@@ -4727,7 +5162,7 @@ wrap.addEventListener('mousedown',e=>{if(MOBILE)return;initAudio();{const r=wrap
     return;
   }
   if(state==='brief'){startFromBrief();return;}
-  if(state==='loadout'){missionPrimaries().forEach((id,i)=>{const c=CARD(i);if(uiX>c.x&&uiX<c.x+c.w&&uiY>c.y&&uiY<c.y+c.h){if(loadSel===i&&e.detail>1)deploy();loadSel=i;}});
+  if(state==='loadout'){if(Math.abs(uiY-(RH-43))<6){cycleSide();return;}missionPrimaries().forEach((id,i)=>{const c=CARD(i);if(uiX>c.x&&uiX<c.x+c.w&&uiY>c.y&&uiY<c.y+c.h){if(loadSel===i&&e.detail>1)deploy();loadSel=i;}});
     const d=DEPLOY;if(uiX>d.x&&uiX<d.x+d.w&&uiY>d.y&&uiY<d.y+d.h)deploy();return;}
   if(state==='pause'){state='play';lock();return;}
   if(state==='dead'||state==='win'){continueAfterResult();return;}
@@ -4957,10 +5392,11 @@ function installMobileMenu(menu,requestLandscape){
         const icon=make(button,'img');icon.src=ICONS[id].toDataURL();icon.alt='';
         make(button,'strong',GUNS[id].name);selections.push(button);
       });
+      const sideButton=action(content,'',()=>{cycleSide();updateSelection();},'loadout-description');
       const description=make(content,'p','','loadout-description');
       function updateSelection(){
         selections.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===loadSel)));
-        description.textContent=GUNS[missionPrimaries()[loadSel]].desc+' Sidearm: '+GUNS[missionSidearm()].name+'.';
+        sideButton.textContent='↻ '+sideLabel();description.textContent=GUNS[missionPrimaries()[loadSel]].desc;
       }
       updateSelection();
       const buttons=make(content,'div','','actions');
@@ -5038,7 +5474,7 @@ function installMobileReadout(){
       const item=inst();
       const mounted=!!activeMount();
       const releasing=mounted&&bombRunActive();
-      write(ammoLabel,releasing?'Bomb':'Ammo');
+      write(ammoLabel,releasing?'Bomb':mounted?'Ammo':def().quiet?'Suppressed':GUNS[item.id].name);
       write(ammo,releasing?(bombWindowOpen()?'Ready':'Wait'):mounted?'∞':item.mag+' / '+item.res);
       grenades.parentElement.hidden=mounted;
       write(health,Math.ceil(P.hp)+'%');
