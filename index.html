@@ -32,6 +32,7 @@ addEventListener('resize',fit);fit();
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.setSize(RW,RH,false);renderer.autoClear=true;
 const V3=THREE.Vector3;
+const textureAnisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
 
 // ============================================================ UTILS
 const R=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sstep=t=>t*t*(3-2*t);
@@ -206,7 +207,19 @@ function foamCanvas(){const s=new PX(64,16);for(let y=0;y<16;y++)for(let x=0;x<6
 
 const ART={};
 function regArt(name,canvas,info){ART[name]={canvas,img:canvas,info,custom:false,listeners:[]};}
-function tryLoadCustom(){for(const name in ART){const im=new Image();im.onload=()=>{ART[name].img=im;ART[name].custom=true;ART[name].listeners.forEach(f=>f(im));};im.src='sprites/'+name+'.png';}}
+async function tryLoadCustom(){
+  await Promise.all(Object.entries(ART).map(([name,art])=>new Promise(resolve=>{
+    const im=new Image();
+    im.onload=()=>{
+      art.img=im;
+      art.custom=true;
+      art.listeners.forEach(listener=>listener(im));
+      resolve();
+    };
+    im.onerror=resolve;
+    im.src='sprites/'+name+'.png';
+  })));
+}
 regArt('german',makeSoldierStrip(RMP.de,false),'8 frames 64x64: idle,walkA,walkB,aim,fire,pain,dying,dead (facing you)');
 regArt('ally',makeSoldierStrip(RMP.us,true),'8 frames 64x64, seen from behind');
 for(const [k,r,b,d] of [['ally_brit','brit',true,'British ally (Brodie helmet), seen from behind'],['ally_fr','fr',true,'French Resistance ally (beret, armband), seen from behind'],['ally_su','su',true,'Soviet ally (ushanka), seen from behind'],['ally_usw','usw',true,'US winter ally, seen from behind'],['german_w','dew',false,'German winter troops, facing you'],['german_ss','ss',false,'SS camouflage troops, facing you']])regArt(k,makeSoldierStrip(RMP[r],b),'8 frames 64x64: '+d);
@@ -223,7 +236,7 @@ regArt('tex_wire',wireCanvas(),'64x32 transparent');
 for(const k of ['gd_grass','gd_dirt','gd_sand','gd_rock','gd_snow','gd_cobble']){const c=mk(64,64),x=c.getContext('2d');x.fillStyle='#808080';x.fillRect(0,0,64,64);regArt(k,c,'64x64 grayscale ground detail (128 = neutral)');}
 for(const [k,v] of [['tex_armor','#d6d6d6'],['tex_alu','#dcdcdc'],['tex_tarp','#d2d2d2']]){const c=mk(64,64),x=c.getContext('2d');x.fillStyle=v;x.fillRect(0,0,64,64);x.fillStyle='#909090';x.fillRect(0,0,64,2);x.fillRect(0,0,2,64);regArt(k,c,'64x64 vehicle skin, tinted per vehicle');}
 for(const [k,col] of [['decal_star','#274078'],['decal_cross','#111111'],['decal_raf','#c8202a']]){const c=mk(16,16),x=c.getContext('2d');x.fillStyle=col;x.beginPath();x.arc(8,8,7,0,6.3);x.fill();regArt(k,c,'16x16 transparent insignia');}
-function makeTex(name,repeat=true,mips=true){const t=new THREE.Texture(ART[name].img);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=mips?THREE.NearestMipmapLinearFilter:THREE.NearestFilter;t.generateMipmaps=mips;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;ART[name].listeners.push(im=>{t.image=im;t.needsUpdate=true;});return t;}
+function makeTex(name,repeat=true,mips=true){const t=new THREE.Texture(ART[name].img);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=mips?THREE.NearestMipmapLinearFilter:THREE.NearestFilter;if(mips)t.anisotropy=textureAnisotropy;t.generateMipmaps=mips;if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;ART[name].listeners.push(im=>{t.image=im;t.needsUpdate=true;});return t;}
 
 // ============================================================ AUDIO
 let AC=null,master,NB,muted=false;
@@ -274,7 +287,7 @@ const palTex=new THREE.DataTexture(palData,64,1);palTex.magFilter=palTex.minFilt
 const rtOpt={minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:true};
 const worldRT=new THREE.WebGLRenderTarget(RW,RH,rtOpt),gunRT=new THREE.WebGLRenderTarget(RW,RH,rtOpt);
 const postMat=new THREE.ShaderMaterial({
-  uniforms:{tWorld:{value:worldRT.texture},tGun:{value:gunRT.texture},tPal:{value:palTex},palN:{value:PALETTE.length},res:{value:new THREE.Vector2(RW,RH)},usePal:{value:0},dith:{value:0.035}},
+  uniforms:{tWorld:{value:worldRT.texture},tGun:{value:gunRT.texture},tPal:{value:palTex},palN:{value:PALETTE.length},res:{value:new THREE.Vector2(RW,RH)},usePal:{value:0},dith:{value:0.075}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader:`uniform sampler2D tWorld,tGun,tPal;uniform float palN,usePal,dith;uniform vec2 res;varying vec2 vUv;
   const float B[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -289,7 +302,7 @@ const postMat=new THREE.ShaderMaterial({
     int grainIndex=int(mod(px.x,4.))+int(mod(px.y,4.))*4;
     float grain=(B[grainIndex]/16.-.5);
     if(usePal<0.5)c=clamp(floor(c*63.+.5+grain*.65)/63.,0.,1.);
-    if(usePal>0.5){int bi=int(mod(px.x,4.))+int(mod(px.y,4.))*4;c+=(B[bi]/16.-0.47)*dith;
+    else{c+=grain*dith;
       vec3 best=c;float bd=9.;for(int i=0;i<64;i++){if(float(i)>=palN)break;vec3 p=texture2D(tPal,vec2((float(i)+.5)/64.,.5)).rgb;vec3 d=(c-p)*vec3(1.,1.25,0.8);float dd=dot(d,d);if(dd<bd){bd=dd;best=p;}}c=best;}
     gl_FragColor=vec4(c,1.);}`,
   depthTest:false,depthWrite:false});
@@ -356,7 +369,32 @@ function crater(x,z,r,upd=true){const cx=(x-X0)/200*TW,cz=(z-Z0)/340*TH,pr=r*4;
   if(upd)terrTex.needsUpdate=true;}
 function bloodDecal(x,z){const cx=(x-X0)/200*TW,cz=(z-Z0)/340*TH;for(let i=0;i<22;i++){const c=RMP.blood[(Math.random()*2)|0];terrCtx.fillStyle=`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;terrCtx.fillRect(Math.floor(cx+R(-4,4)),Math.floor(cz+R(-3,3)),1,1);}terrTex.needsUpdate=true;}
 const terrGeo=new THREE.PlaneGeometry(X1-X0,Z1-Z0,NX,NZ);terrGeo.rotateX(-Math.PI/2);terrGeo.translate(0,0,(Z0+Z1)/2);
-scene.add(new THREE.Mesh(terrGeo,new THREE.MeshLambertMaterial({map:terrTex,flatShading:true})));
+// A second, finer texture supplies grit where the painted terrain map is stretched near the camera.
+const groundGrain=new PX(128,128);
+for(let y=0;y<128;y++)for(let x=0;x<128;x++){
+  const fleck=hash(x,y);
+  const clump=hash(x>>1,y>>1);
+  const shade=128+(fleck-0.5)*38+(clump-0.5)*75;
+  groundGrain.set(x,y,[shade,shade,shade]);
+}
+const grainTex=new THREE.CanvasTexture(groundGrain.canvas());
+grainTex.wrapS=grainTex.wrapT=THREE.RepeatWrapping;
+grainTex.magFilter=THREE.NearestFilter;
+grainTex.minFilter=THREE.LinearMipmapLinearFilter;
+grainTex.anisotropy=textureAnisotropy;
+terrTex.magFilter=THREE.LinearFilter;
+terrTex.minFilter=THREE.LinearMipmapLinearFilter;
+const terrainMat=new THREE.MeshLambertMaterial({map:terrTex,flatShading:true});
+terrainMat.onBeforeCompile=shader=>{
+  shader.uniforms.groundGrain={value:grainTex};
+  shader.fragmentShader=shader.fragmentShader
+    .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\nuniform sampler2D groundGrain;')
+    .replace('#include <map_fragment>',`#include <map_fragment>
+      // The painted terrain spans 200 by 340 world units. Repeat once every 8 units.
+      float grit=texture2D(groundGrain,vMapUv*vec2(${((X1-X0)/8).toFixed(2)},${((Z1-Z0)/8).toFixed(2)})).r;
+      diffuseColor.rgb*=0.47+grit*1.06;`);
+};
+scene.add(new THREE.Mesh(terrGeo,terrainMat));
 function updateTerrainMesh(){const pos=terrGeo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,GH[i]);pos.needsUpdate=true;terrGeo.computeVertexNormals();terrGeo.computeBoundingSphere();terrGeo.computeBoundingBox();}
 // --- water (Omaha only)
 const wpx=new PX(32,32),wr=ramp([70,90,96]);for(let y=0;y<32;y++)for(let x=0;x<32;x++)wpx.sh(x,y,wr,clamp(0.35+(vnoise(x/4,y/2)-0.5)*0.6+Math.sin(x*0.4+y*0.2)*0.1,0,1));
@@ -380,17 +418,18 @@ function clearLevel(){for(const c of [...LG.children]){LG.remove(c);c.traverse(o
 function applyAtmos(a){FOGC.set(a.fog);scene.fog.color.copy(FOGC);scene.fog.near=a.near;scene.fog.far=a.far;
   hemi.color.set(a.hemi[0]);hemi.groundColor.set(a.hemi[1]);hemi.intensity=a.hemi[2];sun.color.set(a.sun[0]);sun.intensity=a.sun[1];sun.position.set(...a.sunPos);
   const u=sky.material.uniforms;u.cHor.value.copy(FOGC);u.cZen.value.set(a.zen);u.cL.value.set(a.cL);u.cD.value.set(a.cD);u.cover.value=a.cover;u.stars.value=a.stars||0;
-  water.visible=!!a.water;postMat.uniforms.dith.value=(a.dith||0.075)*0.45;gHemi.intensity=a.gun||2.2;gsun.intensity=(a.gun||2.2)*1.0;}
+  unitTint.set(a.spriteTint??0xffffff);water.visible=!!a.water;postMat.uniforms.dith.value=a.dith??0.075;gHemi.intensity=a.gun||2.2;gsun.intensity=(a.gun||2.2)*1.0;}
 function buildLevel(m){MS=m;MI=MISSIONS.indexOf(m);clearLevel();m.f={};applyAtmos(m.atmos);WL=m.atmos.water?-0.3:-100;
   rebuildHeights(m.height,m.pads);updateTerrainMesh();paintTerrain(m.paint,m.craters);m.build();}
 
 // --- billboard sprites
+const unitTint=new THREE.Color();
 const UKINDS=['german','ally','ally_brit','ally_fr','ally_su','ally_usw','german_w','german_ss'];
 const sprTex={explosion:makeTex('explosion',false,false),flash:makeTex('flash',false,false)},clones={explosion:[],flash:[]};
 for(const k of UKINDS){sprTex[k]=makeTex(k,false,false);clones[k]=[];}
 function frameTex(kind,n){const t=sprTex[kind].clone();t.repeat.set(1/n,1);t.needsUpdate=true;clones[kind].push(t);return t;}
 for(const k in clones)ART[k].listeners.push(im=>{clones[k].forEach(t=>{t.image=im;t.needsUpdate=true;});});
-function makeSprite(kind){const m=new THREE.SpriteMaterial({map:frameTex(kind,8),alphaTest:0.5,fog:true});const s=new THREE.Sprite(m);s.center.set(0.5,0);s.scale.set(2,2,1);scene.add(s);return s;}
+function makeSprite(kind){const m=new THREE.SpriteMaterial({map:frameTex(kind,8),alphaTest:0.5,fog:true});m.color=unitTint;const s=new THREE.Sprite(m);s.center.set(0.5,0);s.scale.set(2,2,1);scene.add(s);return s;}
 const shadowGeo=new THREE.CircleGeometry(0.45,10).rotateX(-Math.PI/2),shadowMat=new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.35,depthWrite:false});
 const booms=[];for(let i=0;i<14;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:frameTex('explosion',10),alphaTest:0.5,fog:true}));s.center.set(0.5,0.25);s.visible=false;scene.add(s);booms.push({s,t:9});}
 function spawnBoom(p,size){const b=booms.reduce((a,c)=>c.t>a.t?c:a);b.t=0;b.s.visible=true;b.s.position.copy(p);b.s.scale.set(size,size,1);}
@@ -839,7 +878,7 @@ function update(dt){
     if(u.dead){u.deathT+=dt;u.frame=u.deathT<0.25?6:7;}
     else{
       if(u.team==='de')aiGerman(u,dt);else aiAlly(u,dt);
-      if(u.kind!=='bmg'){let gg=getH(u.x,u.z);for(const c of cols){if(c.off||c.y1>u.y+0.45)continue;if(u.x+0.3>c.x0&&u.x-0.3<c.x1&&u.z+0.3>c.z0&&u.z-0.3<c.z1)gg=Math.max(gg,c.y1);}u.y=gg;}
+      if(u.kind!=='bmg'&&!u.aboard){let gg=getH(u.x,u.z);for(const c of cols){if(c.off||c.y1>u.y+0.45)continue;if(u.x+0.3>c.x0&&u.x-0.3<c.x1&&u.z+0.3>c.z0&&u.z-0.3<c.z1)gg=Math.max(gg,c.y1);}u.y=gg;}
       u.painT-=dt;u.fireFlash-=dt;u.excl-=dt;
       const moving=(u.team==='us'&&u.state!=='wait'&&u.wp.length&&!(u.aimT>0))||u.state==='move'||u.moving;
       u.frame=u.duck>0.4?0:u.painT>0?5:u.fireFlash>0?4:(u.target&&(u.team==='de'?u.react<=0:u.aimT>0))?3:moving?1+(Math.floor(u.anim)&1):0;
@@ -848,7 +887,7 @@ function update(dt){
     u.hitT=Math.max(0,(u.hitT||0)-dt);u.glint=Math.max(0,(u.glint||0)-dt);u.duck=lerp(u.duck||0,(u.duckT>0&&!u.dead)?1:0,Math.min(1,dt*9));
     {const hk=u.hitT/0.18;u.spr.scale.set(2*(1+0.1*hk),2*(1-0.08*hk),1);}
     u.spr.position.set(u.x,u.y-0.8*u.duck,u.z);u.spr.material.map.offset.x=u.frame/8;
-    u.sh.visible=u.kind!=='bmg'&&!(u.dead&&u.deathT>0.3);u.sh.position.set(u.x,Math.max(u.y,WL)+0.04,u.z);
+    u.sh.visible=u.kind!=='bmg'&&!u.aboard&&!(u.dead&&u.deathT>0.3);u.sh.position.set(u.x,Math.max(u.y,WL)+0.04,u.z);
   }
   const dead=units.filter(u=>u.dead);if(dead.length>45){const u=dead[0];removeUnit(u);units.splice(units.indexOf(u),1);}
   waveT-=dt;if(MS.waves&&waveT<=0&&state==='play'){waveT=R(20,28);if(units.filter(u=>u.team==='us'&&!u.dead).length<16){const x=R(-60,60);for(let i=0;i<4;i++){const a=spawnUnit('us','ally',x+R(-2,2),R(60,66));planAlly(a);}}}
@@ -871,7 +910,7 @@ function update(dt){
 function ambient(dt){T+=dt;wtex.offset.x=Math.sin(T*0.3)*0.4;wtex.offset.y=T*0.05;foamTex.offset.y=Math.sin(T*1.1)*0.25;foamTex.offset.x=T*0.02;sky.material.uniforms.time.value=T;sky.position.copy(cam.position);}
 
 // ============================================================ UI / HUD
-let hudTex;{const s=new PX(RW,HUDH),st=ramp([80,74,64]);for(let y=0;y<HUDH;y++)for(let x=0;x<RW;x++)s.sh(x,y,st,clamp(0.45+(vnoise(x/6,y/4)-0.5)*0.4+(hash(x,y)-0.5)*0.15,0,1));
+let hudTex;{const s=new PX(RW,HUDH),st=ramp([69,68,52]);for(let y=0;y<HUDH;y++)for(let x=0;x<RW;x++)s.sh(x,y,st,clamp(0.43+(vnoise(x/6,y/4)-0.5)*0.26+(hash(x,y)-0.5)*0.1,0,1));
   for(let x=0;x<RW;x++){s.set(x,0,st[4]);s.set(x,1,st[0]);}
   const panels=[[4,96],[100,190],[222,258],[262,318],[322,476]];
   for(const [a,b] of panels)for(let y=5;y<33;y++)for(let x=a;x<b;x++){const i=(y*RW+x)*4;const k=(y===5||x===a)?0.45:(y===32||x===b-1)?1.25:0.7;s.d[i]*=k;s.d[i+1]*=k;s.d[i+2]*=k;}
@@ -896,12 +935,12 @@ function drawStageUI(){const r=SG.cur;if(r){const y=RH-HUDH-6,a=clamp(r.dur-r.t,
   if(SG.bar!=null){const w=90,x=RW/2-w/2,y=RH/2+34;U.fillStyle='rgba(0,0,0,0.6)';U.fillRect(x-1,y-1,w+2,8);U.fillStyle='#d8b040';U.fillRect(x,y,w*SG.bar,6);smallText(SG.barT||'',RW/2,y-4,'#fff','center',7);}}
 function drawHUD(){
   const y0=RH-HUDH;U.drawImage(hudTex,0,y0);const it=inst(),w=GUNS[it.id];
-  bigText(String(it.mag),36,y0+23,'#c8231a',18);smallText('/'+it.res,70,y0+22,'#c8b080');smallText(w.rocket?'ROCKETS':w.pellets?'SHELLS':'AMMO',50,y0+31,'#9c8c70','center',7);
-  bigText(Math.ceil(P.hp)+'%',145,y0+21,'#c8231a',18);smallText('HEALTH',145,y0+31,'#9c8c70','center',7);
+  bigText(String(it.mag),36,y0+23,'#e0b786',18);smallText('/'+it.res,70,y0+22,'#c8b080');smallText(w.rocket?'ROCKETS':w.pellets?'SHELLS':'AMMO',50,y0+31,'#9c8c70','center',7);
+  bigText(Math.ceil(P.hp)+'%',145,y0+21,P.hp<35?'#e86a4a':'#e0b786',18);smallText('HEALTH',145,y0+31,'#9c8c70','center',7);
   U.fillStyle='#201810';U.fillRect(105,y0+24,80,2);U.fillStyle='#b0a060';U.fillRect(105,y0+24,80*P.stam/100,2);
   const lv=!P.alive?5:P.hp>80?0:P.hp>60?1:P.hp>40?2:P.hp>20?3:4;let lk=1;if(P.lookT>0)lk=P.look;else{const ph=Math.floor(T/1.6)%5;lk=ph===1?0:ph===3?2:1;}
   const face=ART.face.img,n=Math.max(1,Math.round(face.width/face.height)),fw=face.width/n,idx=n>=18?lv*3+lk:Math.min(n-1,lv);U.drawImage(face,idx*fw,0,fw,face.height,224,y0+4,32,32);
-  bigText(String(P.nades),290,y0+22,'#c8231a',18);smallText('GRENADES',290,y0+31,'#9c8c70','center',7);
+  bigText(String(P.nades),290,y0+22,'#e0b786',18);smallText('GRENADES',290,y0+31,'#9c8c70','center',7);
   U.drawImage(ICONS[it.id],326,y0+5,80,25);
   smallText(w.name,442,y0+13,'#e8d8b0','center',7);smallText(P.slots.map((s,i)=>(i===P.wi?'>':' ')+(i+1)+' '+GUNS[s.id].name.split(' ')[0]).join(' '),442,y0+22,'#c8b080','center',6);
   const ob=MS.objectives(),left=ob.filter(o=>!o.d).length;smallText(left?`OBJECTIVES ${ob.length-left}/${ob.length}`:'OBJECTIVES DONE',442,y0+31,left?'#ff6a50':'#8f8','center',7);}
@@ -934,7 +973,7 @@ function drawUI(){drawUI0();if(CIN.on&&!MENU.has(state)){U.clearRect(0,0,RW,RH);
 function drawUI0(){
   U.clearRect(0,0,RW,RH);
   if(state==='title'){overlay("OMAHA '44",['THE LONG ROAD - A WW2 CAMPAIGN','','MOUSE aim   LMB fire   RMB aim down sights   R reload',
-      'WASD move   SHIFT sprint   C crouch   SPACE jump   G grenade   F knife','1/2/Q switch weapon   E pick up weapon   V pixel filter   M mute',
+      'WASD move   SHIFT sprint   C crouch   SPACE jump   G grenade   F knife','1/2/Q switch weapon   E pick up weapon   V classic palette   M mute',
       '',customLine(),'[T] download sprite templates for Aseprite','','CLICK TO START']);return;}
   if(state==='missions'){drawMissions();return;}
   if(state==='brief'){drawBrief();return;}
@@ -1370,9 +1409,9 @@ const STG_DROP=[
 
 // ---------------------------------------------------------------- ACT I-2. H-HOUR
 const BRX=14;
-function makeBoat(){const g=new THREE.Group(),mk=(w,h,l,x,y,z,m=MAT.hull)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);q.position.set(x,y,z);g.add(q);return q;};
+function makeBoat(){const g=new THREE.Group(),mk=(w,h,l,x,y,z,m=MAT.hull)=>{const q=new THREE.Mesh(boxGeo(w,h,l,2.5),m);q.position.set(x,y,z);g.add(q);return q;};
   mk(3.4,0.3,9,0,0,0);mk(0.2,1.4,9,-1.7,0.7,0);mk(0.2,1.4,9,1.7,0.7,0);mk(3.6,1.4,0.2,0,0.7,4.5);mk(0.4,0.6,7,-1.5,1.5,0.5,MAT.metal);mk(0.4,0.6,7,1.5,1.5,0.5,MAT.metal);mk(1.2,1.5,1.2,0,1.0,3.6,MAT.metal);
-  const ramp=new THREE.Group();ramp.position.set(0,0.3,-4.5);const rm=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.4,0.15),MAT.hull);rm.position.y=0.7;ramp.add(rm);g.add(ramp);g.userData.ramp=ramp;g.rotation.order='YXZ';LG.add(g);return g;}
+  const ramp=new THREE.Group();ramp.position.set(0,0.3,-4.5);const rm=new THREE.Mesh(boxGeo(3.2,1.4,0.15,2.5),MAT.hull);rm.position.y=0.7;ramp.add(rm);g.add(ramp);g.userData.ramp=ramp;g.rotation.order='YXZ';LG.add(g);return g;}
 function makeShip(){const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0x6c7580,flatShading:true}),d=new THREE.MeshLambertMaterial({color:0x3a4048,flatShading:true});
   const b=(w,h,l,x,y,z,mm=m)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),mm);q.position.set(x,y,z);g.add(q);};
   b(9,4,44,0,1,0);b(5,3,14,0,4.5,2);b(3.4,3,6,0,7.5,3,d);b(0.6,5,0.6,0,10.5,3,d);for(const z of [-14,-6,16]){b(3.4,1.4,4,0,3.7,z,d);const t=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,5),d);t.position.set(0,4.1,z-3.8);g.add(t);}
@@ -1387,8 +1426,8 @@ function boatTick(h,dt){const F=MS.f;h.t+=dt;const ph=h.ph||0;
   if(F.go&&!h.arrived&&Math.random()<dt*14)PS.smoke.add(h.x+R(-1,1),WL+0.2,h.z+5,R(-1,1),0.5,R(1,3),R(1,2),[0.9,0.92,0.95],0,0.5);
   h.crew.forEach((u,i)=>{if(h.sunk||u.dead){return;}if(!h.arrived||u.state==='wait'&&u.waitT>50){u.x=h.x+h.off[i][0];u.z=h.z+h.off[i][1];u.y=h.y+0.2;}});}
 function addBoat(x,z,stopZ,spd,crew,ph){const F=MS.f,h={g:makeBoat(),x,y:WL+0.05,z,yaw:0,t:R(0,3),ph,gone:false,roll:0,spd,stopZ,seat:{r:0,f:0.8,y:0.2,eye:1.45},tick:boatTick,crew:[],off:[]};HL.list.push(h);HL.on=true;
-  for(let i=0;i<crew;i++){const o=[(i%2?-0.8:0.8)*(0.7+0.3*(i>>1)),1.6-((i>>1)*1.3)];const a=spawnUnit('us','ally',x+o[0],z+o[1],{y:WL+0.25,state:'wait',waitT:999});h.crew.push(a);h.off.push(o);}F.boats.push(h);return h;}
-function landBoat(h){h.crew.forEach((a,i)=>{if(a.dead)return;a.state='wait';a.waitT=0.3+i*0.4+R(0,0.5);planAlly(a);});}
+  for(let i=0;i<crew;i++){const o=[(i%2?-0.8:0.8)*(0.7+0.3*(i>>1)),1.6-((i>>1)*1.3)];const a=spawnUnit('us','ally',x+o[0],z+o[1],{y:WL+0.25,state:'wait',waitT:999,aboard:true});h.crew.push(a);h.off.push(o);}F.boats.push(h);return h;}
+function landBoat(h){h.crew.forEach((a,i)=>{a.aboard=false;if(a.dead)return;a.state='wait';a.waitT=0.3+i*0.4+R(0,0.5);planAlly(a);});}
 function buildHour(){const F=MS.f;buildOmaha();F.boats=[];F.ship=makeShip();F.go=false;
   F.seg=(()=>{capStart();const y=Math.min(getH(BRX,WALLZ),getH(BRX-5,WALLZ))-0.4;addBox(10,1.8,0.7,BRX,y,WALLZ,MAT.concrete,{kind:'concrete'});addBox(10,0.5,1.2,BRX,y+1.8,WALLZ,MAT.concrete,{kind:'concrete'});
     return{x:BRX,z:WALLZ,y,w:10,d:1,h:2,parts:capEnd()};})();
@@ -1921,14 +1960,14 @@ const MISSIONS=[
   {id:'drop',short:'NIGHT DROP',name:'NIGHT DROP',loc:'COTENTIN PENINSULA - 6 JUNE 1944, 01:10',par:900,act:0,pal:['#0a0e1a','#1a2a24','#07090c'],mood:'calm',mkey:0,
    brief:['Pathfinders jump first, hours before the invasion.','Your C-47 is hit and the stick is scattered across flooded fields.','Find your sergeant, light the drop zone, and blow the causeway bridge.','Hold the road until the sky fills with the armada.'],
    objs:['FIND THE SQUAD, SILENCE THE FLAK, LIGHT THE ZONE','DEFEND IT, BLOW THE BRIDGE, HOLD UNTIL DAWN'],
-   atmos:{fog:0x101a2a,near:8,far:150,hemi:[0x8aa0d0,0x262c3a,1.7],sun:[0xa8bcf0,1.2],sunPos:[-40,70,-30],zen:0x070c18,cL:0x2c3650,cD:0x121a2a,cover:0.62,stars:1,night:true,water:true,gun:1.6,dith:0.06},
+   atmos:{fog:0x17231b,near:12,far:150,hemi:[0x96ad88,0x293327,1.65],sun:[0xb3c6a5,1.2],sunPos:[-40,70,-30],zen:0x080e0e,cL:0x354336,cD:0x18251c,cover:0.44,stars:1,night:true,water:true,gun:1.6,dith:0.06,spriteTint:0x9ab285},
    aggr:0.78,acc:0.75,squad:true,silPistol:true,vis:1,height:hgtDrop,pads:[{x:30,z:54,w:36,d:28}],paint:paintDrop,craters:()=>{},build:buildDrop,spawn:spawnDZ,tick:tickDrop,start:{x:-22,z:150,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'NO ALARM BEFORE THE BEACONS ARE LIT',test:()=>(SG.pre??stats.spotted)===0},winMsg:'ZONE SECURED',stages:STG_DROP,
    thumb(g,x,y,w,h){g.fillStyle='#050810';g.fillRect(x,y,w,h);g.fillStyle='#fff';for(let i=0;i<14;i++)g.fillRect(x+(i*29)%w,y+(i*13)%(h*0.5),1,1);g.fillStyle='#17241c';g.fillRect(x,y+h*0.62,w,h*0.38);g.fillStyle='#3a4030';g.fillRect(x+w*0.3,y+h*0.2,18,4);g.fillStyle='#e87a2a';g.fillRect(x+w*0.3+14,y+h*0.2+2,3,3);}},
   {id:'hour',short:'H-HOUR',name:'H-HOUR',loc:'OMAHA BEACH, DOG GREEN - 6 JUNE 1944, 06:30',par:1000,act:0,pal:['#6b7a82','#a89066','#444'],mood:'tense',mkey:2,
    brief:['Landing craft are approaching Omaha at first light.','The Navy bombardment missed the beach defences.','Cross open sand, breach the seawall and silence the bunkers.','Climb the bluff and take Vierville.'],
    objs:['LAND, CROSS THE BEACH, BREACH THE SEAWALL','SILENCE THE BUNKERS, CLIMB THE BLUFF, TAKE VIERVILLE'],
-   atmos:{fog:0x8e9aa2,near:22,far:250,hemi:[0xc8d0d8,0x4a4a44,1.9],sun:[0xf0e8d8,1.5],sunPos:[30,60,70],zen:0x6a7a88,cL:0xb8b8b0,cD:0x686a68,cover:0.8,water:true,gun:2.0,dith:0.06},
+   atmos:{fog:0xa79a84,near:38,far:275,hemi:[0xd0c5ac,0x494538,1.75],sun:[0xffe0b6,1.55],sunPos:[30,42,70],zen:0x776c5a,cL:0xbeb19a,cD:0x6a6052,cover:0.33,water:true,gun:2.0,dith:0.06},
    aggr:1,acc:0.74,squad:false,vis:1,height:hgtOmaha,pads:[],paint:paintOmaha,craters:cratersOmaha,build:buildHour,spawn:spawnHour,tick:tickHour,start:{x:0,z:190,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 30 ENEMIES',test:()=>stats.kills>=30},winMsg:'THE BEACH IS TAKEN',stages:STG_HOUR,
    thumb(g,x,y,w,h){g.fillStyle='#7d8a92';g.fillRect(x,y,w,h*0.5);g.fillStyle='#a89066';g.fillRect(x,y+h*0.5,w,h*0.5);g.fillStyle='#3a4048';g.fillRect(x+w*0.1,y+h*0.1,22,5);g.fillStyle='#555';g.fillRect(x+w*0.2,y+h*0.45,26,6);}},
@@ -2130,7 +2169,8 @@ if(MOBILE){
 }
 
 // ============================================================ MAIN LOOP
-resetGame('garand');tryLoadCustom();
+await tryLoadCustom();
+resetGame('garand');
 const MENU=new Set(['title','missions','brief','loadout']);
 let last=performance.now();
 function render(){renderer.setRenderTarget(worldRT);renderer.render(scene,cam);

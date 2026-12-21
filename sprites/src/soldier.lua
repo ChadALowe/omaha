@@ -1,8 +1,12 @@
 -- Aseprite Lua: paints OMAHA '44 soldier sprite sheets (8 frames of 64x64)
-local OUT = "C:/Users/ChadLowe/AppData/Local/Claude-Data/anthropicpbc.claude_fnn82j28hfe8t/scratch-workspaces/9d824f61-7d90-4165-9cb2-23047074d82c/e0e5c511-6323-4ff6-a272-bc1c2fbd81a5/scratch-2026-12-18-a51512/sprites/"
+local OUT = "sprites/"
 local W,H=64,64
 local B
 local floor,ceil,sqrt,min,max,cos,sin=math.floor,math.ceil,math.sqrt,math.min,math.max,math.cos,math.sin
+local function hash(x,y)
+  local n=sin(x*127.1+y*311.7)*43758.5453
+  return n-floor(n)
+end
 local function newbuf() local b={} for y=0,H-1 do b[y]={} end return b end
 local function set(x,y,c) x=floor(x) y=floor(y) if x>=0 and x<W and y>=0 and y<H then B[y][x]=c end end
 local function get(x,y) x=floor(x) y=floor(y) if x<0 or x>=W or y<0 or y>=H then return nil end return B[y][x] end
@@ -15,13 +19,27 @@ local function ell(cx,cy,rx,ry,pal,o) o=o or {}
   for y=floor(cy-ry),ceil(cy+ry) do for x=floor(cx-rx),ceil(cx+rx) do
     local dx,dy=(x+.5-cx)/rx,(y+.5-cy)/ry local d=dx*dx+dy*dy
     if d<=1 and (not o.ymax or y<=o.ymax) and (not o.ymin or y>=o.ymin) then
-      local t=tone(-(dx*.55+dy*.65),x,y) if o.edge and d>.8 then t=1 end set(x,y,pal[t]) end end end end
+      local light=-(dx*.58+dy*.58)+sqrt(1-d)*.32-.13
+      local t=tone(light,x,y)
+      if o.edge and d>.8 then t=max(1,t-1) end
+      set(x,y,pal[t])
+    end
+  end end
+end
 local function cap(x0,y0,x1,y1,r0,r1,pal,o) o=o or {} r1=r1 or r0
   local m=max(r0,r1)+1 local vx,vy=x1-x0,y1-y0 local l2=vx*vx+vy*vy
   for y=floor(min(y0,y1)-m),ceil(max(y0,y1)+m) do for x=floor(min(x0,x1)-m),ceil(max(x0,x1)+m) do
     local px,py=x+.5,y+.5 local t=0 if l2>0 then t=max(0,min(1,((px-x0)*vx+(py-y0)*vy)/l2)) end
     local dx,dy=px-(x0+vx*t),py-(y0+vy*t) local r=r0+(r1-r0)*t local d=sqrt(dx*dx+dy*dy)
-    if d<=r then local tn=tone(-((dx/r)*.6+(dy/r)*.55),x,y) if o.edge and d>r-.9 then tn=1 end if o.flat then tn=o.flat end set(x,y,pal[tn]) end end end end
+    if d<=r then
+      local edge=d/r
+      local light=-(dx*.63+dy*.55)/r+sqrt(max(0,1-edge*edge))*.22-.12
+      local tn=o.flat or tone(light,x,y)
+      if o.edge and edge>.75 then tn=max(1,tn-1) end
+      set(x,y,pal[tn])
+    end
+  end end
+end
 local function rect(x,y,w,h,c) for j=0,h-1 do for i=0,w-1 do set(x+i,y+j,c) end end end
 local function srect(x,y,w,h,pal) for j=0,h-1 do for i=0,w-1 do
   local nx=(i+.5-w/2)/(w/2) local ny=(j+.5-h/2)/(h/2) set(x+i,y+j,pal[tone(-(nx*.6+ny*.3)*.9,x+i,y+j)]) end end end
@@ -31,8 +49,20 @@ local function outline()
   local add={}
   for y=0,H-1 do for x=0,W-1 do if not B[y][x] then
     local n=get(x,y-1) or get(x-1,y) or get(x+1,y) or get(x,y+1)
-    if n then add[#add+1]={x,y,mul(n,.32)} end end end end
+    if n then add[#add+1]={x,y,mul(n,get(x,y-1) and .5 or .66)} end end end end
   for _,a in ipairs(add) do B[a[2]][a[1]]=a[3] end end
+-- Subtle cloth weave and scuffing tied to each pose, including the helmet and kit.
+local function finishUniform(X)
+  for y=3,60 do for x=X-21,X+21 do
+    local c=get(x,y)
+    if c then
+      local speck=hash(x-X,y)
+      local fleck=hash(floor((x-X)/2),floor(y/2))
+      set(x,y,mul(c,.98+(speck-.5)*.15+(fleck-.5)*.13))
+    end
+  end end
+  outline()
+end
 local function rot(src,ang,px,py,dx,dy)
   local out=newbuf() local c,s=cos(ang),sin(ang)
   for y=0,H-1 do for x=0,W-1 do
@@ -100,22 +130,31 @@ local function paintFront(P,pn)
   else
     rifle(X+8,43,X-7,25) arm(X-9,21,X-12,30,X-5,32) arm(X+9,21,X+12,30,X+7,40)
   end
-  outline() return B end
+  finishUniform(X) return B end
 
 local function paintBack(P,pn)
   local po=POSES[pn] local X=32+po.lean B=newbuf() local cloth,skin=P.clothR,P.skinR
   paintLegs(P,po,32,true)
   ell(X,28,9.6,10.6,cloth,{edge=true}) ell(X,35,9.4,4.4,cloth)
   -- pack, bedroll, straps, canteen, shovel
-  srect(X-6,21,12,13,P.packR) rect(X-6,21,12,1,P.packR[4]) for y=24,31,3 do rect(X-5,y,10,1,P.packR[1]) end
-  cap(X-8,19,X+8,19,2.2,2.2,P.extraR,{edge=true}) cap(X-8,19,X+8,19,.8,.8,P.extraR,{flat=4})
-  cap(X-6,18,X-4,34,1,1,P.strapR,{flat=2}) cap(X+6,18,X+4,34,1,1,P.strapR,{flat=2})
+  ell(X,27.3,7.4,8.1,P.packR,{edge=true})
+  cap(X-4,23,X+4,23,1.8,1.8,P.packR)
+  line(X-4,25,X+4,25,P.packR[1])
+  line(X-5,29,X-4,33,P.packR[2])
+  line(X-3,33,X+2,34,P.packR[1])
+  cap(X-7,19.5,X+7,19.5,2.1,2.1,P.extraR)
+  cap(X-5,18,X-4,33,1,1,P.strapR)
+  cap(X+5,18,X+4,33,1,1,P.strapR)
+  set(X-4,27,P.metalR[4])
+  set(X+4,27,P.metalR[3])
   cap(X+9,28,X+10,42,1.5,1.5,P.metalR,{edge=true})
   ell(X-10,38,3,4,P.extraR,{edge=true}) rect(X-11,36,2,1,P.extraR[4])
   rect(X-9,36,18,3,P.beltR[2]) for i=0,4 do rect(X-8+i*4,36,2,4,P.pouchR[3]) end
   -- head: helmet from behind
   local hx,hy=po.hx,po.hy
-  rect(X-2+hx,15+hy,4,4,skin[2]) ell(X-4.6+hx,13+hy,1,1.6,skin) ell(X+4.6+hx,13+hy,1,1.6,skin)
+  ell(X+hx,15.1+hy,3.4,3.6,skin,{ymax=18+hy})
+  ell(X-4.6+hx,13+hy,1,1.6,skin)
+  ell(X+4.6+hx,13+hy,1,1.6,skin)
   P.helmet(P,X+hx,hy,true)
   local function arm(sx,sy,ex,ey,hx2,hy2) cap(sx,sy,ex,ey,3.2,2.9,cloth,{edge=true}) cap(ex,ey,hx2,hy2,2.8,2.4,cloth,{edge=true}) ell(hx2,hy2,2.1,2.1,skin) end
   local function rifle(x0,y0,x1,y1) cap(x0,y0,x1,y1,1.7,1.3,P.woodR,{edge=true}) cap(x0+(x1-x0)*.6,y0+(y1-y0)*.6,x1+(x1-x0)*.2,y1+(y1-y0)*.2,.9,.9,P.metalR,{flat=2}) end
@@ -125,10 +164,9 @@ local function paintBack(P,pn)
   else
     rifle(X+8,43,X+12,22) arm(X-9,21,X-12,30,X-5,36) arm(X+9,21,X+12,30,X+9,37)
   end
-  outline() return B end
+  finishUniform(X) return B end
 
 -- ---------------------------------------------------------------- helmets
-function hash(a,b) local v=math.sin(a*127.1+b*311.7)*43758.5453 return v-floor(v) end
 local function mkHelmet(kind)
   return function(P,X,hy,back)
     local h=P.helR
@@ -139,7 +177,8 @@ local function mkHelmet(kind)
       if not back and P.eagle then rect(X-4,9+hy,2,2,{200,200,190}) end
     elseif kind=='m1' then
       ell(X,9+hy,8.2,6.4,h,{ymax=12+hy,edge=true}) cap(X-9,12.4+hy,X+9,12.4+hy,1.4,1.4,h,{edge=true})
-      for y=3,11 do for x=-8,8 do if get(X+x,y+hy) and ((x+y)&3)==0 and hash(x,y)>.4 then set(X+x,y+hy,h[1]) end end end
+      for y=3,11 do for x=-8,8 do local c=get(X+x,y+hy)
+        if c and hash(x,y)>.79 then set(X+x,y+hy,mul(c,.77)) end end end
       if P.snowhat then rect(X-3,5+hy,6,1,{250,250,255}) end
       if not back then set(X-7,14+hy,P.strapR[2]) set(X+7,14+hy,P.strapR[2]) cap(X-7,13+hy,X-4,18+hy,.8,.8,P.strapR,{flat=2}) cap(X+7,13+hy,X+4,18+hy,.8,.8,P.strapR,{flat=2}) end
     elseif kind=='brodie' then
@@ -182,6 +221,5 @@ local function sheet(name,P,back)
   frames[7]=dying frames[8]=dead
   for i=1,8 do for y=0,H-1 do for x=0,W-1 do local c=frames[i][y][x] if c then img:putPixel((i-1)*W+x,y,app.pixelColor.rgba(c[1],c[2],c[3],255)) end end end end
   spr:saveAs(OUT.."src/"..name..".aseprite") spr:saveAs(OUT..name..".png") spr:close() end
-os.execute('mkdir "'..OUT:gsub("/","\\")..'src" 2>nul')
 for _,name in ipairs{'german','german_w','german_ss','ally','ally_brit','ally_fr','ally_su','ally_usw'} do local ok,e=xpcall(function() sheet(name,CH[name],not CH[name].front) end,debug.traceback) if not ok then print(name,e) end end
 print("done")

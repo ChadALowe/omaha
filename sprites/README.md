@@ -10,9 +10,8 @@ paint over them, and export to this folder with the same name (File > Export Spr
 
 You can paint at a bigger size (2x, 3x...) as long as the layout and proportions stay the same.
 
-The whole screen goes through a 48-colour WW2 palette with ordered dithering (press **V** in game
-to toggle it), so your colours are snapped to that palette. Painting with it in Aseprite gives
-the most predictable result: the hex list is `PALETTE` in `index.html`.
+The default view applies a muted colour grade and fine dithering to the 3D scene. Press **V** to
+switch to the classic 48-colour palette. Its hex values are listed under `PALETTE` in `index.html`.
 
 ## Characters and effects
 
@@ -64,7 +63,7 @@ Lua scripts. The editable `.aseprite` files and the scripts are in `sprites/src/
     aseprite -b --script sprites/src/soldier.lua
     aseprite -b --script sprites/src/textures.lua
 
-(The scripts have an `OUT` path at the top; change it to your folder.) Delete any PNG to fall back to the built-in art.
+Run these two scripts from the repository root. Delete any PNG to fall back to the built-in art.
 
 ### Ground and vehicles (Aseprite, `sprites/src/vehicles.lua`)
 

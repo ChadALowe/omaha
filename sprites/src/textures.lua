@@ -1,5 +1,5 @@
 -- Aseprite Lua: hand-built tiling 64x64 textures for OMAHA '44
-local OUT = "C:/Users/ChadLowe/AppData/Local/Claude-Data/anthropicpbc.claude_fnn82j28hfe8t/scratch-workspaces/9d824f61-7d90-4165-9cb2-23047074d82c/e0e5c511-6323-4ff6-a272-bc1c2fbd81a5/scratch-2026-12-18-a51512/sprites/"
+local OUT = "sprites/"
 local N=64
 local floor,min,max=math.floor,math.min,math.max
 local function hash(a,b,c) local v=math.sin(a*127.1+b*311.7+(c or 0)*74.7)*43758.5453 return v-floor(v) end
@@ -16,6 +16,18 @@ local function save(name,w,h)
   for y=0,h-1 do for x=0,w-1 do local c=B[y*N+x] img:putPixel(x,y,app.pixelColor.rgba(c[1],c[2],c[3],255)) end end
   spr:saveAs(OUT.."src/"..name..".aseprite") spr:saveAs(OUT..name..".png") spr:close() end
 local function speckle(amt,seed) for y=0,N-1 do for x=0,N-1 do local h=hash(x,y,seed) if h<amt then set(x,y,mul(get(x,y),.82)) elseif h>1-amt then set(x,y,mul(get(x,y),1.16)) end end end end
+
+-- Periodic value noise keeps weathering continuous at the tile edges.
+local function mottling(x,y,sx,sy,seed)
+  local ix,iy=floor(x/sx),floor(y/sy)
+  local fx,fy=x/sx-ix,y/sy-iy
+  fx,fy=fx*fx*(3-2*fx),fy*fy*(3-2*fy)
+  local a,b=ix%(N/sx),(ix+1)%(N/sx)
+  local c,d=iy%(N/sy),(iy+1)%(N/sy)
+  local top=hash(a,c,seed)*(1-fx)+hash(b,c,seed)*fx
+  local bot=hash(a,d,seed)*(1-fx)+hash(b,d,seed)*fx
+  return top*(1-fy)+bot*fy
+end
 
 -- ---------------------------------------------------------------- STONE (ashlar blocks, moss, cracks)
 B={} fill({120,112,98})
@@ -70,7 +82,12 @@ save("tex_sandbag")
 B={} fill({128,126,118})
 for y=0,N-1 do for x=0,N-1 do local k={128,126,118} local h=hash(x,y,31)
   if h<.18 then k=mul(k,.84) elseif h>.93 then k=mul(k,1.16) elseif h>.8 then k=mul(k,.93) end
-  if hash(x/4,y/4,32)>.8 then k=mul(k,.92) end set(x,y,k) end end
+  local damp=mottling(x,y,8,16,32)
+  local aggregate=mottling(x,y,4,4,33)
+  k=mix(k,{81,84,66},max(0,damp-.25)*.64)
+  k=mul(k,.93+aggregate*.18)
+  set(x,y,k)
+end end
 for _,y in ipairs{0,21,42} do for x=0,N-1 do set(x,y,mul(get(x,y),.55)) set(x,y+1,mul(get(x,y+1),1.18)) end end
 for _,x in ipairs{0,32} do for y=0,N-1 do set(x,y,mul(get(x,y),.7)) end end
 for _,p in ipairs{{12,2},{44,23},{20,44},{52,6}} do for i=0,10 do local x,y=p[1]+floor(hash(i,p[1])*3),p[2]+i set(x,y,mix(get(x,y),{120,70,40},.55)) end end
@@ -107,6 +124,15 @@ save("tex_metal")
 B={} fill({90,98,100})
 for y=0,N-1 do for x=0,N-1 do local k={90,98,100} local h=hash(x,y,61) if h<.12 then k=mul(k,.86) elseif h>.94 then k=mul(k,1.15) end
   if (y%16)<2 then k=mul(k,(y%16==0) and .5 or 1.22) end if hash(x/2,floor(y/3),62)>.9 then k=mix(k,{110,64,40},.45) end set(x,y,k) end end
-for _,ry in ipairs{8,24,40,56} do for rx=4,60,8 do set(rx,ry,mul(get(rx,ry),1.4)) set(rx+1,ry+1,mul(get(rx,ry),.5)) end end
+for y=0,N-1 do for x=0,N-1 do
+  local wear=mottling(x,y,16,4,63)
+  local rust=mottling(x,y,4,16,64)
+  local k=mul(get(x,y),.8+wear*.4)
+  set(x,y,mix(k,{119,81,55},max(0,rust-.54)*1.1))
+end end
+for _,ry in ipairs{8,24,40,56} do for rx=4,60,8 do
+  set(rx,ry,mul(get(rx,ry),1.4))
+  set(rx+1,ry+1,mul(get(rx,ry),.5))
+end end
 save("tex_hull")
 print("textures done")
