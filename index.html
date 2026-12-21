@@ -638,15 +638,13 @@ function resetGame(primary){
   mouseDown=false;clickEdge=false;adsHeld=false;
   clearDynamic();HL={on:false,list:[]};P.heli=null;TL=[];COLL.length=0;ENT.length=0;CIN={on:false,t:0,i:0,shots:[]};BARS=0;FLASH.a=0;P.invul=false;FF=false;
   const checkpoint=CK?.use&&CK.mi===MI?CK:null;
-  checkpointSeed=MS.act<=2?(checkpoint?.levelSeed??Math.floor(Math.random()*4294967296)):null;
-  if(checkpointSeed===null)buildLevel(MS);
-  else generateFromSeed(checkpointSeed,()=>buildLevel(MS));
+  checkpointSeed=checkpoint?.levelSeed??Math.floor(Math.random()*4294967296);
+  generateFromSeed(checkpointSeed,()=>buildLevel(MS));
   const sp=MS.start;
   Object.assign(P,{x:sp.x,z:sp.z,y:Math.max(getH(sp.x,sp.z),WL)+0.25,vy:0,yaw:sp.yaw,pitch:0.08,hp:100,crouch:false,ads:0,stam:100,nades:4,wi:0,fireCd:0,reloadT:0,bloom:0,kick:0,alive:true,cycle:0,swapT:0.5,slots:[newInst(primary),newInst('colt')]});
   SG={i:0,begun:-1,st:0,prog:0,rad:[],cur:null,bar:null,pre:null,cr:0};
   T=0;endT=0;endInfo=null;stats={kills:0,shots:0,hits:0,heads:0,time:0,spotted:0};waveT=22;reinfT=12;shellT=6;beachShellT=2;
-  if(checkpointSeed===null)MS.spawn();
-  else generateFromSeed(checkpointSeed^0x4a60d157,()=>MS.spawn());
+  generateFromSeed(checkpointSeed^0x4a60d157,()=>MS.spawn());
   setMood(MS.mood||'calm');MUS.key=MS.mkey||0;
   if(CK&&CK.use&&CK.mi===MI)fastForward();
 }
@@ -1138,13 +1136,16 @@ function fastForward(){
 function capStart(){CAP=[];}function capEnd(){const r=CAP||[];CAP=null;return r;}
 function dust(x,y,z,n,sz=9){for(let i=0;i<n;i++)PS.smoke.add(x+R(-3,3),y+R(0,3),z+R(-3,3),R(-1.5,1.5),R(0.6,3),R(-1.5,1.5),R(sz*0.6,sz),[0.56,0.52,0.46],0,0.2);}
 function collapse(S,o={}){if(S.fallen)return;S.fallen=true;
-  if(FF&&MS.act<=2){
+  if(FF){
     for(const {m,c} of S.parts){if(c)c.off=true;m.visible=false;}
     return;
   }
   const dir=o.dir||[0,0];let idx=0;
   for(const p of S.parts){if(p.c)p.c.off=true;const m=p.m;COLL.push({m,t:-R(0,0.5)-(o.seq?idx*(o.seq):0)-(o.delay||0),vy:0,vx:dir[0]*R(0.4,2)+R(-1.2,1.2),vz:dir[1]*R(0.4,2)+R(-1.2,1.2),rx:R(-1,1),rz:R(-1,1),y0:getH(m.position.x,m.position.z),st:false});idx++;}
-  explode(new V3(S.x,S.y+1.5,S.z),{r:Math.max(S.w,S.d)*0.6,dmg:130,src:'boom'});sfx.boom(1);nz(2.6,80,0.4);flash(0.35,'255,230,200');shake=Math.max(shake,1.4);
+  const impact=new V3(S.x,S.y+1.5,S.z),radius=Math.max(S.w,S.d)*0.6;
+  if(o.visual)spawnBoom(impact,radius);
+  else explode(impact,{r:radius,dmg:130,src:'boom'});
+  sfx.boom(1);nz(2.6,80,0.4);flash(0.35,'255,230,200');shake=Math.max(shake,1.4);
   for(let i=0;i<9;i++)after(i*0.22,()=>dust(S.x,S.y+R(0,S.h||3),S.z,3,Math.max(S.w,S.d)*0.7));}
 function collTick(dt){for(let i=ENT.length-1;i>=0;i--)if(ENT[i](dt))ENT.splice(i,1);
   for(const it of COLL){it.t+=dt;if(it.t<0)continue;const m=it.m;it.vy-=11*dt;m.position.x+=it.vx*dt;m.position.z+=it.vz*dt;m.position.y+=it.vy*dt;m.rotation.x+=it.rx*dt;m.rotation.z+=it.rz*dt;
@@ -1559,7 +1560,7 @@ function hitTarget(t,dmg){
 }
 function destroyTarget(t){if(t.destroyed)return;t.beforeDestroy?.();t.destroyed=true;t.cs.forEach(c=>{c.off=true;c.mesh.visible=false;});(t.ms||[]).forEach(m=>{m.visible=false;});
   if(t.onDestroyed){t.onDestroyed();return;}
-  if(FF&&MS.act<=2)return;
+  if(FF)return;
   emitters.push({x:t.x,y:t.y+1.2,z:t.z,t:0,rate:0.1,fire:true});if(MS.atmos.night)addLight(t.x,t.y+2,t.z,0xff8a40,26,36);
   msg((t.label||'FUEL DUMP')+' DESTROYED',3);explode(new V3(t.x,t.y+0.8,t.z),{r:9,dmg:120,src:'boom',bunkerR:0});}
 function noise(x,z,r){for(const u of units)if(!u.dead&&u.team==='de'&&!u.alert&&Math.hypot(u.x-x,u.z-z)<r)alertUnit(u,false);}
@@ -1659,12 +1660,10 @@ function stageTick(dt){const S=MS.stages;if(!S)return;
   if(SG.i>=S.length)return;const s=S[SG.i];
   if(SG.begun!==SG.i){SG.begun=SG.i;SG.st=0;SG.prog=0;SG.bar=null;if(s.cp!==false&&!P.heli&&SG.i>0){
     CK={mi:MI,idx:SG.i,x:P.x,y:P.y,z:P.z,yaw:P.yaw,hp:Math.max(P.hp,60),use:false};
-    if(MS.act<=2){
-      CK.loadout={slots:P.slots.map(item=>({...item})),wi:P.wi,nades:P.nades};
-      CK.stats={...stats};
-      CK.levelSeed=checkpointSeed;
-      if(MS.id==='drop'||MS.id==='ski')CK.stealthAlarm=MS.f.stealthAlarm;
-    }
+    CK.loadout={slots:P.slots.map(item=>({...item})),wi:P.wi,nades:P.nades};
+    CK.stats={...stats};
+    CK.levelSeed=checkpointSeed;
+    if(MS.id==='drop'||MS.id==='ski')CK.stealthAlarm=MS.f.stealthAlarm;
   }if(s.init)s.init(s);(s.radio||[]).forEach(r=>radio(r[0],r[1]));if(SG.i>0||s.announce)msg('OBJECTIVE: '+s.base,3.5);}
   SG.st+=dt;if(s.tick)s.tick(s,dt);
   if(s.test(s)){if(s.done)s.done(s);SG.i++;SG.bar=null;sfx.done();if(SG.i<S.length){msg('OBJECTIVE COMPLETE',2.5);P.hp=Math.min(100,P.hp+(P.hp<70?30:10));P.nades=Math.min(6,P.nades+1);}}}
@@ -3224,56 +3223,181 @@ const STG_BAST=[
 ];
 
 // ---------------------------------------------------------------- ACT IV-13. THE BRIDGE (Remagen)
-function hgtBridge(x,z){let bank=1.5+(vnoise(x*0.05,z*0.05)-0.5)*0.8;const r=clamp((20-Math.abs(z+36))/6,0,1);let h=lerp(bank,-3.5,sstep(r));h+=sstep(clamp((-72-z)/40,0,1))*9;const ax=Math.abs(x);if(ax>78)h+=Math.pow(ax-78,1.3)*0.9;return h;}
+function riverWatchtower(x,z,h,label,roofMat){
+  const y=getH(x,z),tower={x,y,z,h,label,hp:170,destroyed:false,cs:[]};
+  const block=(w,height,d,dx,bottom,dz,mat)=>{
+    const {c}=addBox(w,height,d,x+dx,y+bottom,z+dz,mat,{kind:'concrete',sc:1.5});
+    c.tgt=tower;
+    tower.cs.push(c);
+  };
+  block(3.7,0.65,3.7,0,-0.2,0,MAT.stone);
+  block(3.0,h,3.0,0,0,0,MAT.concrete);
+  block(4.3,0.52,4.3,0,h-0.32,0,MAT.stone);
+  block(3.4,0.8,3.4,0,h+0.2,0,MAT.dark);
+  for(const dx of [-1.8,1.8])for(const dz of [-1.8,1.8])block(0.33,1.05,0.33,dx,h+0.15,dz,MAT.stone);
+  block(4.45,0.28,4.45,0,h+1.12,0,roofMat);
+  targets.push(tower);
+  return tower;
+}
+const REMAGEN_DECK=1.55,REMAGEN_PANEL={x:5,z:-9};
+function hgtBridge(x,z){
+  const bank=1.5+(vnoise(x*0.05,z*0.05)-0.5)*0.8;
+  const r=clamp((20-Math.abs(z+36))/6,0,1),ax=Math.abs(x);
+  let h=lerp(bank,-3.5,sstep(r))+sstep(clamp((-72-z)/40,0,1))*9;
+  if(z>=-14||z<=-58&&z>-65)h=lerp(h,REMAGEN_DECK,sstep(clamp((6-ax)/2,0,1)));
+  h+=8*sstep(clamp((ax-62)/34,0,1));
+  return h;
+}
 function paintBridge(wx,wz,h,p,n,b){const q=vnoise(wx*0.07,wz*0.07);let r=q>0.5?HP.grass2:HP.grass,k=0.3+p*0.3;if(h<WL){r=RP.sub;k=0.3+p*0.3;}else if(h<WL+0.4){r=RP.wet;k=0.4+p*0.2;}else if(Math.abs(wx)<5&&(wz>-16||wz<-56)){r=PAR.c;k=0.35+p*0.25;}TP.r=r;TP.k=k;}
 function buildBridge(){const F=MS.f;F.fin=false;
-  F.br=makeBridge(0,-14,-58,1.5,8);
-  for(const x of [-6,6])addBox(3,11,3,x,1.5,-13,MAT.stone,{kind:'concrete',sc:1});
-  F.tower=towerTarget(-7,-60,9,'MG TOWER');towerTarget(7,-60,9,'MG TOWER').label='MG TOWER';F.tower2=targets[targets.length-1];
+  F.br=makeBridge(0,-14,-58,REMAGEN_DECK,8);
+  capStart();
+  for(const x of [-3.9,3.9]){
+    for(let z=-18;z>=-56;z-=6){
+      const beam=addBox(0.32,0.34,Math.hypot(6,5),x,4.25,z-3,MAT.metal,{col:false,sc:1}).m;
+      beam.rotation.x=(x<0?1:-1)*Math.atan2(5,6);
+      addBox(0.42,5.4,0.36,x,REMAGEN_DECK,z,MAT.metal,{col:false,sc:1});
+    }
+    addBox(0.38,0.46,44,x,6.66,-36,MAT.metal,{col:false,sc:1});
+  }
+  for(const z of [-22,-34,-46,-56])addBox(8.15,0.34,0.38,0,6.73,z,MAT.metal,{col:false,sc:1});
+  F.br.parts.push(...capEnd());
+  for(const x of [-6,6]){
+    addBox(3.5,8.8,4.8,x,1.35,-13,MAT.stone,{kind:'concrete',sc:1});
+    addBox(4.0,0.48,5.3,x,10.1,-13,BUILDING_MAT.pale,{col:false});
+    addBox(0.55,2.0,0.08,x,7.5,-10.54,MAT.dark,{col:false});
+  }
+  F.towers=[-7,7].map(x=>riverWatchtower(x,-60,9,'MG TOWER',MAT.metal));
+  for(const [i,tower] of F.towers.entries())tower.fireDelay=0.28+i*0.32;
+  const {x,z}=REMAGEN_PANEL,y=getH(x,z);
+  addBox(1.3,1.1,0.62,x,y,z,MAT.metal,{kind:'metal',sc:1});
+  F.cutLamp=addBox(0.22,0.21,0.09,x,y+0.78,z+0.35,MAT.fuel,{col:false}).m;
+  F.liveWire=addBox(0.09,0.08,5.5,x,y+0.02,z-2.6,MAT.dark,{col:false}).m;
   for(const [x,z,w,d] of [[-30,30,10,8],[-12,18,9,8],[16,26,10,8],[34,12,8,8],[-40,-6,8,8],[-28,-86,9,8],[24,-92,10,8]])house(x,z,w,d,{h:4.5});
   for(const [x,z] of [[-3,40],[6,28],[-6,14],[3,2],[-12,-6],[12,-8],[0,-70],[-6,-84],[8,-100]])addBox(5,1.2,1,x,getH(x,z),z,MAT.sandbag,{kind:'sandbag',sc:1});
   for(let t=0,n=0;t<400&&n<40;t++){const x=R(-80,80),z=R(-140,100);if(Math.abs(z+36)<26||Math.abs(x)<6)continue;tree(x,z);n++;}
+  for(const side of [-1,1])for(const z of [8,22,44,-70,-85,-109])tree(side*(72+R(-6,7)),z+R(-3,3));
   lowWall(-9,5,0.7,9);
   lowWall(9,0,0.7,7);
   streetLamp(-6,8);
   marketStall(12,42,{supply:true});
-  fireBarrel(8,30,false);fireBarrel(-10,-76,false);F.wires=0;}
+  house(-10,40,9,8,{h:5,type:'townhouse',shop:'WERKSTATT'});
+  woodpile(-15,37);
+  streetLamp(5,33);
+  fireBarrel(8,30,false);fireBarrel(-10,-76,false);
+}
 function spawnBridge(){for(const [x,z] of [[-30,24],[-13,11],[16,20],[34,6],[-8,28],[24,34],[-38,-8],[8,-4],[-4,6]])gSpawn(germanKind(),x,z);gSpawn('mg',-12,18);
-  for(const [x,z] of [[-8,-24],[6,-30],[-2,-40],[4,-50]])gSpawn(germanKind(),x,z);
+  for(const [x,z] of [[-2,-26],[2,-33],[-2,-42],[2,-51]])gSpawn(germanKind(),x,z,{y:REMAGEN_DECK});
   for(const [x,z] of [[-8,-68],[8,-72],[-14,-80],[14,-84],[0,-90],[-24,-92],[16,-96],[-6,-104],[10,-108],[0,-120]])gSpawn(germanKind(),x,z);gSpawn('mg',-8,-72);gSpawn('mg',8,-80);
   for(let i=0;i<6;i++)spawnUnit('us','ally',R(-8,8),R(112,124),{state:'hold'});
   for(const [x,z,t] of [[0,110,'ammo'],[4,80,'med'],[-4,50,'nade'],[0,8,'med'],[8,-66,'ammo'],[-6,-78,'nade'],[4,-100,'med'],[0,-70,'nade']])spawnCrate(x,z,t);
   msg('REMAGEN, 7 MARCH 1945, 15:30 - THE LUDENDORFF BRIDGE',5);}
-function bridgeIntro(){cinematic([{d:6,from:[-10,3,130],to:[2,2.4,108],look:[0,6,-40],fov:62,mood:'calm',sub:'The last Rhine bridge still standing. The Germans are about to blow it.',who:'LT'}],()=>{});}
-function bridgeDud(){const F=MS.f;cinematic([{d:3,from:[8,5,8],look:[0,2,-30],fov:56,mood:'tense',sub:'They are blowing it! Get down!',who:'SGT',ev:()=>{for(let i=0;i<6;i++)after(i*0.25,()=>{spawnBoom(new V3(R(-3,3),R(-1,4),-20-i*6),R(10,16));sfx.boom(0.9);shake=2;dust(0,1,-20-i*6,4,10);});flash(0.5,'255,230,190');}},
-   {d:4,from:[6,6,0],to:[3,4,-6],look:[0,2,-45],fov:54,sub:'...It is still standing! The charges only half went off! GO, GO!',who:'SGT'}],()=>{setMood('battle');});}
-function bridgeEnd(){const F=MS.f;cinematic([{d:5,from:()=>[P.x+8,P.y+4,P.z+10],look:[0,3,-36],fov:60,mood:'triumph',sub:'The Ludendorff Bridge is ours. Eight thousand troops cross in a day.',who:'NARRATOR'},
-   {d:6,from:[16,12,10],to:[20,10,4],look:[0,2,-36],fov:58,shake:0.4,mood:'calm',sub:'Ten days later, weakened by the blasts, the bridge collapses into the Rhine.',who:'NARRATOR',ev:()=>{after(2,()=>collapse(F.br,{dir:[0,-1],seq:0.06}));}}],()=>{F.fin=true;});}
-function tickBridge(dt){const F=MS.f;if(F.fire&&!F.tower.destroyed){F.tf=(F.tf??1)-dt;if(F.tf<=0&&Math.hypot(P.x-F.tower.x,P.z-F.tower.z)<110){F.tf=0.14;addTracer(new V3(F.tower.x,F.tower.y+F.tower.h+1,F.tower.z),new V3(P.x+R(-3,3),P.y+1+R(-1,1),P.z+R(-3,3)),[1,0.8,0.4],150);if(Math.random()<0.08)hurtPlayer(5,{x:F.tower.x,y:F.tower.y,z:F.tower.z});}}}
+function bridgeIntro(){cinematic([{d:6,from:[-10,3,130],to:[2,2.4,108],look:[0,5,-24],fov:62,mood:'calm',sub:'The bridge is still standing. Find the demolition panel at the entrance.',who:'LT'}],()=>{});}
+function bridgeDud(){
+  const F=MS.f;
+  F.cut=true;
+  F.cutLamp.visible=false;
+  F.liveWire.visible=false;
+  cinematic([
+    {d:2.8,from:[10,5,4],look:[0,2,-30],fov:57,mood:'tense',sub:'A charge on the span! Get down!',who:'SGT',
+      ev:()=>{for(let i=0;i<4;i++)after(i*0.22,()=>{const z=-22-i*6;spawnBoom(new V3(-3,0,z),8);sfx.boom(0.7);dust(-3,1,z,4,7);});}},
+    {d:3.2,from:[5,5,-1],to:[2,3,-9],look:[0,3,-43],fov:60,sub:'The deck held. Move across!',who:'SGT'},
+  ],()=>setMood('battle'));
+}
+function bridgeEnd(){
+  const F=MS.f;
+  const dropSpan=()=>collapse(F.br,{dir:[0,-1],seq:0.03});
+  cinematic([
+    {d:5,from:[17,8,-63],to:[23,9,-59],look:[0,4,-33],fov:62,mood:'triumph',
+      sub:'The bridgehead is secure. The rest of the division can cross.',who:'NARRATOR'},
+    {d:6,from:[21,10,-8],to:[24,9,-19],look:[0,3,-36],fov:62,shake:0.25,mood:'calm',
+      sub:'Days later, the weakened span collapsed into the Rhine.',who:'NARRATOR',ev:()=>after(1.8,dropSpan)},
+  ],()=>{dropSpan();F.fin=true;});
+}
+function tickBridge(dt){
+  const F=MS.f;
+  if(!F.fire||P.z>1)return;
+  for(const tower of F.towers){
+    if(tower.destroyed)continue;
+    tower.fireDelay-=dt;
+    if(tower.fireDelay>0)continue;
+    tower.fireDelay=0.2;
+    const dx=P.x-tower.x,dz=P.z-tower.z;
+    const edge=2.18/Math.max(2.18,Math.abs(dx),Math.abs(dz));
+    const from=new V3(tower.x+dx*edge,tower.y+tower.h+1.6,tower.z+dz*edge);
+    if(!los(from,new V3(P.x,P.y+1,P.z)))continue;
+    addTracer(from,new V3(P.x+R(-2.4,2.4),P.y+1+R(-0.8,0.8),P.z+R(-2.4,2.4)),[1,0.8,0.4],150);
+    if(Math.random()<0.09)hurtPlayer(5,from);
+  }
+}
 const STG_BRIDGE=[
   {base:'BRIEF',label:'BRIEF',cp:false,init:()=>bridgeIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
   killAll('CLEAR THE TOWN',killZone(-8,60),{announce:true,radio:[['LT','Remagen is full of Germans. Clear it fast, the clock is ticking!']]}),
-  goTo('REACH THE BRIDGE',0,-6,10,{radio:[['LT','Engineers say the bridge is wired to blow. Cut the wires!']]}),
-  plantAt('CUT THE DEMOLITION WIRES',0,-12,6,7,{barText:'CUTTING WIRES...',every:9,firstWave:3,wave:()=>wave(3,-40,-6,8),radio:[['SGT','Wire cutters, quick! Cover him!']],done:()=>bridgeDud()}),
-  goTo('CROSS THE BRIDGE',0,-62,10,{radio:[['LT','Go go go! Run for the east bank!']],init:()=>{MS.f.fire=true;}}),
-  destroyT('DESTROY THE MG TOWERS',()=>MS.f.tower?[MS.f.tower,MS.f.tower2]:[],{radio:[['SGT','Towers are shredding the bridge! Grenade them!']],done:()=>{MS.f.fire=false;}}),
+  goTo('REACH THE BRIDGE',2,-3,7,{radio:[['LT','The demolition panel is to the right of the entrance.']]}),
+  plantAt('CUT THE DEMOLITION WIRES',REMAGEN_PANEL.x,REMAGEN_PANEL.z,3.2,6,{barText:'CUTTING WIRES',radio:[['SGT','Stay by the panel until the wires are cut.']],done:()=>bridgeDud()}),
+  goTo('CROSS THE BRIDGE',0,-62,5,{radio:[['LT','Go go go! Run for the east bank!']],init:()=>{MS.f.fire=true;}}),
+  destroyT('DESTROY THE MG TOWERS',()=>MS.f.towers,{radio:[['SGT','Two gun towers, one on each side. Take them both out!']],done:()=>{MS.f.fire=false;}}),
   killAll('SECURE THE EAST BANK',killZone(-140,-62),{radio:[['LT','Dig them out of the hills!']],init:()=>{setMood('battle');}}),
   holdZone('HOLD THE BRIDGEHEAD',0,-80,22,24,{every:9,firstWave:3,barText:'HOLDING THE BRIDGEHEAD',wave:()=>{wave(4,-70,-90,6);wave(4,70,-90,6);},radio:[['LT','Counterattack! Do not lose the bridge!']]}),
   {base:'THE RHINE IS CROSSED',label:'THE RHINE IS CROSSED',init:()=>bridgeEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
 ];
 // ---------------------------------------------------------------- ACT IV-14. GOTTERDAMMERUNG
-function hgtGot(x,z){const ax=Math.abs(x);let h=2+(vnoise(x*0.04,z*0.04)-0.5)*3+(vnoise(x*0.12,z*0.12)-0.5)*0.6;h+=sstep(clamp((ax-26)/36,0,1))*34;h+=sstep(clamp((-108-z)/14,0,1))*28;return h;}
-function paintGot(wx,wz,h,p,n,b){TP.r=(h>26&&p>0.45)?RP.rock:(Math.abs(wx)<3&&p>0.6)?HP.dgr:SNOW;TP.k=0.5+p*0.3+(n-0.5)*0.1;}
+const GOT_GATE={x:0,z:-112},GOT_COMMAND={x:8,z:-124},GOT_ESCAPE_Z=-71;
+function hgtGot(x,z){
+  const ax=Math.abs(x);
+  let h=2+(vnoise(x*0.04,z*0.04)-0.5)*3+(vnoise(x*0.12,z*0.12)-0.5)*0.6;
+  h+=sstep(clamp((ax-24)/35,0,1))*32;
+  h+=sstep(clamp((-79-z)/43,0,1))*6;
+  return h;
+}
+function paintGot(wx,wz,h,p,n,b){
+  const road=Math.abs(wx)<3.5+p*0.7,rock=h>18&&p>0.42;
+  TP.r=road?HP.mud:rock?RP.rock:SNOW;
+  TP.k=0.47+p*0.26+(n-0.5)*0.1;
+  if(road&&Math.abs(Math.abs(wx)-1.45)<0.32)TP.k-=0.17;
+}
 function buildGot(){const F=MS.f;F.fin=false;
   for(let t=0,n=0;t<1500&&n<90;t++){const x=R(-60,60),z=R(-100,160);if(Math.abs(x)<6)continue;tree(x,z,true);n++;}
   F.aa=[[-22,20],[24,-20],[-18,-64]].map(([x,z])=>{const t=gunPit(x,z);t.label='FLAK 88';return t;});
-  addBox(22,8,2,-17,getH(-17,-112)-0.5,-112,MAT.concrete,{kind:'concrete'});addBox(22,8,2,17,getH(17,-112)-0.5,-112,MAT.concrete,{kind:'concrete'});
-  F.gate=(()=>{capStart();addBox(12,7,2,0,getH(0,-112)-0.5,-112,MAT.dark,{kind:'concrete'});return{x:0,z:-112,y:getH(0,-112),w:12,d:2,h:7,parts:capEnd()};})();
-  F.fort=house(0,-134,26,16,{h:9,type:'fort',snow:true,destructible:true});F.cmd=gunPit(0,-124);F.cmd.label='COMMAND BUNKER';F.cmd.hp=260;
+  for(const side of [-1,1]){
+    for(const [x,w] of [[11,10],[22,12],[32,8]]){
+      const y=getH(side*x,GOT_GATE.z)-0.75;
+      addBox(w,7.1,2.4,side*x,y,GOT_GATE.z,MAT.concrete,{kind:'concrete'});
+      addBox(w+0.2,0.35,2.65,side*x,y+7.1,GOT_GATE.z,BUILDING_MAT.pale,{col:false});
+      addBox(2.6,0.42,0.16,side*x,y+5.3,GOT_GATE.z+1.25,MAT.dark,{col:false});
+    }
+    addBox(1.8,8,3.2,side*6,getH(side*6,GOT_GATE.z)-0.5,GOT_GATE.z,MAT.stone,{kind:'concrete'});
+  }
+  capStart();
+  const gateY=getH(0,GOT_GATE.z);
+  for(const x of [-3,3])addBox(6,6.3,0.7,x,gateY-0.35,GOT_GATE.z,MAT.metal,{kind:'metal',sc:1});
+  for(const x of [-4.7,-1.6,1.6,4.7])addBox(0.3,6.3,0.22,x,gateY-0.35,GOT_GATE.z+0.4,PROP_MAT.iron,{col:false});
+  F.gate={...GOT_GATE,y:gateY,w:12,d:1,h:6.3,parts:capEnd()};
+  F.fort=house(-9,-132,14,8,{h:6.8,type:'fort',snow:true,destructible:true});
+  F.cmd=house(GOT_COMMAND.x,GOT_COMMAND.z,9,6,{h:3.8,type:'fort',snow:true,destructible:true});
+  addBox(0.18,0.7,0.22,GOT_COMMAND.x,getH(GOT_COMMAND.x,-119),-119,MAT.metal,{col:false});
+  lowWall(-7,-118,0.68,5);
+  streetLamp(7,-107);
+  const ridgeMat=new THREE.MeshLambertMaterial({color:0xc8d4df,flatShading:true});
+  for(const [x,y,z,rx,rz] of [[-20,9,-150,26,16],[19,11,-156,27,16],[6,12,-165,38,23]]){
+    const peak=new THREE.Mesh(new THREE.SphereGeometry(1,7,4),ridgeMat);
+    peak.position.set(x,y,z);
+    peak.scale.set(rx,19+y,rz);
+    LG.add(peak);
+  }
+  F.slide=new THREE.Group();
+  for(let i=0;i<13;i++){
+    const mound=new THREE.Mesh(new THREE.SphereGeometry(1,7,4),ridgeMat);
+    mound.position.set(-23+i*4,R(-0.2,1.4),R(-7,0));
+    mound.scale.set(R(3,5),R(1.4,3.4),R(5,9));
+    F.slide.add(mound);
+  }
+  F.slide.visible=false;
+  LG.add(F.slide);
   for(const [x,z] of [[-8,70],[10,40],[-12,0],[10,-30],[-4,-80]])addBox(5,1.2,1,x,getH(x,z),z,MAT.sandbag,{kind:'sandbag',sc:1});
   house(-15,-86,7,5,{h:3.0,type:'barn',snow:true,turn:1});
   woodpile(-16,-81);
-  fireBarrel(0,-100,false);fireBarrel(6,-60,false);F.snow=true;}
+  fireBarrel(-9,-100,false);fireBarrel(6,-60,false);F.snow=true;}
 function spawnGot(){for(const [x,z] of [[-6,90],[8,80],[-14,70],[14,60],[0,52],[-10,36],[12,30]])gSpawn(germanKind(),x,z);gSpawn('mg',-22,22);
   for(const [x,z] of [[-8,-8],[10,-14],[-12,-28],[14,-32],[0,-46],[-18,-22],[20,-18]])gSpawn(germanKind(),x,z);gSpawn('mg',24,-15);
   for(const [x,z] of [[-6,-66],[8,-72],[-14,-80],[14,-88],[0,-96],[-18,-66],[20,-100]])gSpawn(germanKind(),x,z);
@@ -3281,57 +3405,180 @@ function spawnGot(){for(const [x,z] of [[-6,90],[8,80],[-14,70],[14,60],[0,52],[
   for(let i=0;i<5;i++)spawnUnit('us','ally',R(-6,6),R(138,150),{state:'hold'});
   for(const [x,z,t] of [[0,130,'ammo'],[4,100,'med'],[-4,60,'nade'],[0,10,'ammo'],[4,-20,'med'],[-4,-60,'nade'],[0,-96,'med'],[6,-106,'ammo']])spawnCrate(x,z,t);
   msg('BAVARIAN ALPS, 28 APRIL 1945 - THE ALPINE REDOUBT',5);}
-function tickGot(dt){const F=MS.f;if(F.snow)snowTick(dt,1);}
+function setGotSnowFront(z){
+  const F=MS.f;
+  F.frontZ=z;
+  F.slide.position.set(0,getH(0,z)-0.8,z-4);
+}
+function startGotEscape(){
+  const F=MS.f;
+  F.slide.visible=true;
+  F.slideActive=true;
+  F.slideHitDelay=0;
+  setGotSnowFront(-144);
+}
+function finishGotEscape(){
+  const F=MS.f;
+  F.slideActive=false;
+  setGotSnowFront(-80);
+}
+function tickGot(dt){
+  const F=MS.f;
+  if(F.snow)snowTick(dt,1);
+  if(!F.slideActive)return;
+  setGotSnowFront(Math.min(GOT_ESCAPE_Z+4,F.frontZ+dt*4.25));
+  if(Math.random()<dt*20){
+    const x=R(-23,23);
+    PS.smoke.add(x,getH(x,F.frontZ)+R(0.5,4.5),F.frontZ,R(-1,1),R(1,3),R(0,3),R(3,6),[0.9,0.94,0.99],0,0.9);
+  }
+  F.slideHitDelay-=dt;
+  if(P.z<F.frontZ&&Math.abs(P.x)<29&&F.slideHitDelay<=0){
+    F.slideHitDelay=0.55;
+    hurtPlayer(40,{x:P.x,y:P.y,z:F.frontZ});
+  }
+}
 function gotIntro(){cinematic([{d:6,from:[-10,6,170],to:[2,3,148],look:[0,18,-60],fov:66,mood:'calm',sub:'Hitler\'s last fortress. The mountains are the walls.',who:'COL'}],()=>{});}
-function gotAvalanche(){const F=MS.f;let tm=0;const wall=new THREE.Mesh(new THREE.BoxGeometry(70,10,8),new THREE.MeshLambertMaterial({color:0xf0f4f8}));wall.position.set(0,40,-170);LG.add(wall);
-  cinematic([{d:3,from:()=>[P.x+6,P.y+4,P.z+10],look:[0,6,-130],fov:58,mood:'tense',sub:'Charges set on the bunker! Everyone out - NOW!',who:'COL',ev:()=>{spawnBoom(new V3(0,3,-124),16);sfx.boom(1);flash(0.5,'255,230,190');}},
-   {d:7,from:[28,12,-60],to:[24,10,-70],look:[0,14,-140],fov:62,shake:0.9,ev:()=>{collapse(F.fort,{dir:[0,1],seq:0.04});addEnt(dt=>{tm+=dt;wall.position.z+=34*dt;wall.position.y-=8*dt;wall.scale.y=1+tm*0.3;wall.scale.z=1+tm*0.5;for(let i=0;i<4;i++)PS.smoke.add(R(-34,34),wall.position.y,wall.position.z+4,0,R(1,4),R(8,16),R(6,10),[0.95,0.96,1],0,1.4);return tm>7;});for(let i=0;i<8;i++)after(i*0.5,()=>{sfx.boom(0.6);shake=Math.max(shake,1);});}}],()=>{});}
-function gotEnd(){const F=MS.f;cinematic([{d:5,from:()=>[P.x,P.y+2,P.z+6],look:[0,16,-130],fov:64,mood:'triumph',sub:'The Redoubt is buried. There is no last stand.',who:'COL'},{d:4,from:()=>[P.x,P.y+2.2,P.z],look:[0,30,-40],fov:62,sub:'Berlin has fallen to the east. The war in Europe is ending.',who:'NARRATOR',mood:'calm'}],()=>{F.fin=true;});}
+function gotAvalanche(){
+  const F=MS.f;
+  const buryFort=()=>{
+    collapse(F.cmd,{dir:[0,1],seq:0.025});
+    collapse(F.fort,{dir:[0,1],seq:0.035});
+  };
+  cinematic([
+    {d:2.4,from:[18,12,-113],look:[8,8,-124],fov:60,mood:'tense',
+      sub:'The command post is down. Something is moving on the ridge.',who:'SGT',ev:buryFort},
+    {d:2.8,from:[13,13,-112],look:[0,24,-151],fov:65,shake:0.4,sub:'Avalanche! Back through the gate, down the road!',who:'COL',
+      ev:()=>{F.slide.visible=true;setGotSnowFront(-144);sfx.boom(0.7);}},
+  ],()=>{buryFort();P.yaw=Math.PI;P.pitch=0;});
+}
+function gotEnd(){
+  cinematic([
+    {d:5,from:[13,10,-60],to:[6,9,-67],look:[0,12,-110],fov:65,mood:'calm',
+      sub:'The road is buried. Get everyone away from the slide.',who:'COL'},
+    {d:4,from:[-12,11,-74],look:[0,25,-148],fov:64,sub:'The war in Europe is coming to an end.',who:'NARRATOR'},
+  ],()=>{MS.f.fin=true;});
+}
 const STG_GOT=[
   {base:'BRIEF',label:'BRIEF',cp:false,init:()=>gotIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
   goTo('CLIMB TO THE MOUNTAIN PASS',0,50,12,{announce:true,radio:[['COL','Snow and ice. Watch for ambushes in the rocks.']]}),
   killAll('CLEAR THE PASS',killZone(25,100),{radio:[['SGT','SS mountain troops! Take cover behind the rocks!']]}),
   destroyT('DESTROY THE FLAK POSITIONS',()=>MS.f.aa,{radio:[['COL','Three 88s cover the pass. Knock them out!']],done:()=>{radio('COL','The pass is open. On to the fortress gate!');}}),
   goTo('ADVANCE TO THE FORTRESS',0,-100,12,{radio:[['SGT','The gate is ahead. They have walled up the valley.']],init:()=>{setMood('battle');}}),
-  plantAt('BREACH THE FORTRESS GATE',0,-104,6,8,{barText:'PLACING CHARGES...',every:9,firstWave:3,wave:()=>wave(4,0,-124,16),radio:[['SGT','Charges on the gate! Cover me!']],done:()=>{collapse(MS.f.gate,{dir:[0,-1],seq:0.03});radio('SGT','Gate is down! Go in!');}}),
-  destroyT('DESTROY THE COMMAND BUNKER',()=>[MS.f.cmd],{radio:[['COL','Command bunker inside! Blow it!']],done:()=>gotAvalanche()}),
-  goTo('ESCAPE THE AVALANCHE',0,-70,12,{radio:[['COL','The mountain is coming down! Run back through the gate!']]}),
+  plantAt('BREACH THE FORTRESS GATE',0,-108,3.5,6,{barText:'OPENING THE GATE',
+    radio:[['SGT','Hold at the gate until the way is clear.']],done:()=>{collapse(MS.f.gate,{dir:[0,-1],seq:0.03,visual:true});radio('SGT','Gate is down! Go in!');}}),
+  plantAt('DESTROY THE COMMAND BUNKER',GOT_COMMAND.x,-119,2.6,4,{barText:'SECURING THE COMMAND POST',
+    radio:[['COL','Command post on the right inside the gate. Hold at the entrance.']],done:()=>gotAvalanche()}),
+  {base:'ESCAPE THE AVALANCHE',label:'ESCAPE THE AVALANCHE',test:()=>P.z>=GOT_ESCAPE_Z&&Math.abs(P.x)<15,
+    mark:()=>[pt(0,GOT_ESCAPE_Z+3,3)],init:()=>startGotEscape(),done:()=>finishGotEscape(),
+    radio:[['COL','Back through the gate! Stay on the road until you reach the marker.']]},
   {base:'THE END OF THE REDOUBT',label:'THE END OF THE REDOUBT',init:()=>gotEnd(),test:()=>!!MS.f.fin,mark:()=>[]},
 ];
 // ---------------------------------------------------------------- ACT IV-15. TORGAU
-function hgtTorgau(x,z){let bank=1+(vnoise(x*0.05,z*0.05)-0.5)*0.7;const r=clamp((22-Math.abs(z+40))/6,0,1);let h=lerp(bank,-3.5,sstep(r));const ax=Math.abs(x);if(ax>82)h+=Math.pow(ax-82,1.3)*0.8;return h;}
+const TORGAU_DECK=1.18,TORGAU_WALKWAY_X=1.65,TORGAU_RALLY={x:16,z:-112};
+function hgtTorgau(x,z){let bank=1+(vnoise(x*0.05,z*0.05)-0.5)*0.7;const r=clamp((22-Math.abs(z+40))/6,0,1);let h=lerp(bank,-3.5,sstep(r));const ax=Math.abs(x);h+=4*sstep(clamp((ax-65)/30,0,1));return h;}
 function paintTorgau(wx,wz,h,p,n,b){const q=vnoise(wx*0.07,wz*0.07);let r=q>0.5?HP.grass2:HP.grass,k=0.3+p*0.3;if(h<WL){r=RP.sub;k=0.3+p*0.3;}else if(h<WL+0.4){r=RP.wet;k=0.4+p*0.2;}else if(Math.abs(wx)<5&&(wz>-18||wz<-62)){r=PAR.c;k=0.35+p*0.25;}TP.r=r;TP.k=k;}
 function buildTorgau(){const F=MS.f;F.fin=false;
-  F.br=makeBridge(0,-16,-64,1.0,8);F.mg=towerTarget(-8,-70,8,'SS MG TOWER');
+  makeBridge(0,-15,-35,TORGAU_DECK,8);
+  makeBridge(0,-47,-65,TORGAU_DECK,8);
+  addBox(1.95,0.24,12.4,TORGAU_WALKWAY_X,TORGAU_DECK-0.24,-41,MAT.wood,{kind:'wood',sc:1});
+  for(let z=-35.3;z>-47;z-=0.62)addBox(2.02,0.06,0.53,TORGAU_WALKWAY_X,TORGAU_DECK-0.04,z,MAT.wood,{col:false,sc:0.8});
+  for(const z of [-35.6,-39.1,-43,-46.5]){
+    addBox(0.18,1.15,0.18,TORGAU_WALKWAY_X+1,TORGAU_DECK,z,MAT.wood,{kind:'wood'});
+    addBox(0.19,3.9,0.19,TORGAU_WALKWAY_X,TORGAU_DECK-4.15,z,MAT.wood,{col:false});
+  }
+  addBox(0.15,0.19,12,TORGAU_WALKWAY_X+1,TORGAU_DECK+0.86,-41,MAT.wood,{col:false});
+  for(const [x,z,angle] of [[-2.5,-35.5,0.42],[-2.7,-41,-0.35],[-1.9,-46.9,-0.5]]){
+    const slab=addBox(2.9,0.62,4.8,x,z===-41?-0.56:0.13,z,MAT.burnt,{col:false}).m;
+    slab.rotation.x=angle;
+    slab.rotation.z=0.14;
+  }
+  F.mg=riverWatchtower(-8,-70,7.4,'SS MG TOWER',MAT.roof);
   for(const [x,z,w,d] of [[-30,40,10,8],[24,50,10,8],[-14,24,9,8],[34,18,9,8],[-36,-90,10,8],[30,-96,10,8],[-34,-124,12,8]])house(x,z,w,d,{h:4.5});
-  for(let i=0;i<5;i++)addBox(R(2,4),R(0.6,1.5),R(2,4),R(-6,6),getH(0,-20)+0.4,-18-i*8,MAT.burnt,{kind:'metal',sc:1});
-  for(let t=0,n=0;t<400&&n<34;t++){const x=R(-80,80),z=R(-140,110);if(Math.abs(z+40)<28||Math.abs(x)<6)continue;tree(x,z);n++;}
+  for(const z of [-25,-31,-49])addBox(1.2,0.85,1.6,-2.0,TORGAU_DECK,z,MAT.burnt,{kind:'metal',sc:1});
+  for(let t=0,n=0;t<400&&n<34;t++){const x=R(-80,80),z=R(-140,110);if(Math.abs(z+40)<28||Math.abs(x)<6||Math.hypot(x-TORGAU_RALLY.x,z-TORGAU_RALLY.z)<13)continue;tree(x,z);n++;}
   lowWall(-11,35,0.58,7);
   fieldGate(11,44);
   woodpile(-32,46);
   marketStall(16,33);
-  F.sov=[];fireBarrel(-6,30,false);fireBarrel(8,-80,false);F.tiger=tankTarget(0,-92,'TIGER II',0x3a3e3a,420);}
+  F.sov=[];
+  fireBarrel(-6,30,false);
+  fireBarrel(8,-80,false);
+  F.tiger=prepareArmour(tankTarget(-4,-109,'TIGER II',0x3a3e3a,420),-93,4.8);
+  const {x,z}=TORGAU_RALLY,y=getH(x,z);
+  addBox(1.3,0.75,0.8,x+3,y,z,MAT.crate,{kind:'wood'});
+  addBox(0.14,2.2,0.14,x+3,y,z+0.6,MAT.wood,{col:false});
+  lowWall(x+6,z-2,0.6,5);
+  F.signal=addLight(x+3,y+2.44,z+0.6,0x93ff8b,0,32);
+  F.signalBulb=new THREE.Mesh(new THREE.SphereGeometry(0.19,6,4),new THREE.MeshBasicMaterial({color:0xa2ff74}));
+  F.signalBulb.position.copy(F.signal.position);
+  F.signalBulb.visible=false;
+  LG.add(F.signalBulb);
+}
 function spawnTorgau(){for(const [x,z] of [[-20,40],[10,34],[-8,22],[22,26],[0,12],[-30,16],[14,6]])gSpawn(germanKind(),x,z);gSpawn('mg',-14,24);
   for(const [x,z] of [[-8,-76],[11,-82],[-14,-86],[14,-92],[-4,-100],[18,-104],[-22,-100],[6,-112]])gSpawn(germanKind(),x,z);gSpawn('mg',-8,-72);
   for(let i=0;i<6;i++)spawnUnit('us','ally',R(-8,8),R(120,132),{state:'hold'});
   for(const [x,z,t] of [[0,110,'ammo'],[4,80,'med'],[-4,50,'nade'],[0,20,'ammo'],[6,-70,'med'],[-6,-84,'nade'],[0,-100,'med'],[4,-76,'ammo']])spawnCrate(x,z,t);
+  spawnDrop('bazooka',4,-69,1,4);
   msg('TORGAU ON THE ELBE, 25 APRIL 1945',5);}
 function torgauIntro(){cinematic([{d:6,from:[-10,3,140],to:[2,2.4,118],look:[0,3,-40],fov:62,mood:'calm',sub:'The Elbe. The Red Army is on the far bank - if we can reach them.',who:'LT'}],()=>{});}
-function torgauMeet(){const F=MS.f;let tm=0;const fl=[];
-  cinematic([{d:5,from:()=>[P.x,P.y+1.9,P.z],look:[0,2,-130],fov:64,mood:'tense',sub:'Figures on the far side. Hold your fire. Hold your fire!',who:'LT',ev:()=>{for(let i=0;i<5;i++){const sx=-12+i*6,a=spawnUnit('us','ally',sx,-128,{state:'hold',art:'ally_su'});F.sov.push(a);addEnt(()=>{a.x=sx;a.z=-128;a.wp=[];return F.fin;});}}},
-   {d:7,from:()=>[P.x+4,P.y+2.2,P.z-8],look:[0,2,-128],fov:58,mood:'triumph',sub:'Comrades! Amerikanski! ...The Russians, boys. It is over.',who:'LT',ev:()=>{for(let i=0;i<5;i++)after(0.6+i*0.9,()=>{const col=i%2?[0.2,1,0.3]:[1,0.2,0.2],x=P.x+R(-10,10),z=P.z-R(14,26);let t=0;addEnt(d=>{t+=d;const y=P.y+6+t*14;PS.glow.add(x,Math.min(y,P.y+40),z,0,0,0,R(1.5,2.5),col,0);return t>3;});sfx.boom(0.3);});}},
-   {d:5,from:()=>[P.x,P.y+2,P.z],look:[0,30,-150],fov:70,sub:'Victory in Europe: 8 May 1945.',who:'NARRATOR',mood:'calm'},
-   {d:5,from:()=>[P.x,P.y+6,P.z+8],look:[0,40,-150],fov:70,sub:'To everyone who did not come home.',who:'NARRATOR'},
-   {d:6,from:()=>[P.x,P.y+14,P.z+20],look:[0,60,-150],fov:72,sub:'OMAHA \'44 - THE LONG ROAD. Thank you for playing.',who:'THE END'}],()=>{F.fin=true;});}
+function signalTorgauRally(){
+  const F=MS.f,{x,z}=TORGAU_RALLY;
+  F.signal.intensity=21;
+  F.signalBulb.visible=true;
+  for(let i=0;i<4;i++){
+    const sx=x-3.6+i*2.4;
+    F.sov.push(spawnUnit('us','ally',sx,z-5-i%2,{state:'wait',waitT:999,art:'ally_su'}));
+  }
+}
+function tickTorgau(dt){
+  const F=MS.f;
+  if(F.tigerActive)updateArmour(F.tiger,dt);
+  if(F.signal.intensity&&Math.random()<dt*8){
+    const p=F.signal.position;
+    PS.glow.add(p.x+R(-0.45,0.45),p.y+R(0,1.6),p.z,0,R(4,7),0,R(0.6,1.2),[0.45,0.95,0.4],0);
+  }
+}
+function torgauMeet(){
+  const F=MS.f,{x,z}=TORGAU_RALLY,y=getH(x,z);
+  const patrol=spawnUnit('us','ally',x-1.1,z+4,{state:'wait',waitT:999});
+  const lead=F.sov[1];
+  const startZ=lead.z;
+  let t=0;
+  cinematic([
+    {d:4,from:[x-7,y+2.9,z+6],to:[x-5,y+2.7,z+4],look:[x,y+1.3,z-4],fov:58,mood:'tense',
+      sub:'The men by the green flare. Hold your fire.',who:'LT'},
+    {d:5,from:[x+6,y+2.25,z+1],to:[x+5,y+2.6,z-1],look:[x-1.1,y+1.4,z-0.5],fov:53,mood:'triumph',
+      sub:'Americans! ...That’s the Red Army, boys. We made it.',who:'LT',ev:()=>addEnt(dt=>{
+        if(F.fin)return true;
+        t+=dt;
+        lead.z=lerp(startZ,z-1,sstep(Math.min(1,t/2.7)));
+        patrol.z=lerp(z+4,z+0.2,sstep(Math.min(1,t/2.7)));
+        lead.moving=patrol.moving=t<2.7;
+        lead.anim+=dt*7;patrol.anim+=dt*7;
+        return t>=2.7;
+      })},
+    {d:5,from:[x+9,y+7,z-5],to:[x+18,y+12,z-10],look:[0,4,-57],fov:68,mood:'calm',
+      sub:'To everyone who did not come home.',who:'NARRATOR'},
+    {d:4,from:[x+22,y+16,z-12],look:[0,6,-56],fov:70,
+      sub:"OMAHA '44 — THE LONG ROAD",who:'THE END'},
+  ],()=>{
+    lead.z=z-1;
+    patrol.z=z+0.2;
+    lead.moving=patrol.moving=false;
+    F.fin=true;
+  });
+}
 const STG_TORGAU=[
   {base:'BRIEF',label:'BRIEF',cp:false,init:()=>torgauIntro(),test:()=>!CIN.on&&SG.st>0.2,mark:()=>[],skip:()=>{}},
   killAll('CLEAR THE RIVERBANK',killZone(-10,70),{announce:true,radio:[['LT','Last fanatics on the west bank. Clear them out.']]}),
-  goTo('CROSS THE BROKEN BRIDGE',0,-70,10,{radio:[['LT','The bridge is wrecked but we can get across single file.']]}),
+  goTo('CROSS THE BROKEN BRIDGE',TORGAU_WALKWAY_X,-68,5,{radio:[['LT','There’s a plank walk on the right of the broken span. Cross single file.']]}),
   destroyT('DESTROY THE SS MG TOWER',()=>[MS.f.mg],{radio:[['SGT','MG tower covering the far end! Grenade it!']]}),
   killAll('BREAK THE LAST SS LINE',killZone(-140,-64),{radio:[['LT','They will not surrender. Finish it.']],init:()=>{setMood('battle');}}),
-  destroyT('KNOCK OUT THE LAST TIGER',()=>[MS.f.tiger],{radio:[['SGT','Tiger II. Hit its flank, quickly!']]}),
-  goTo('LINK UP WITH THE RED ARMY',0,-108,12,{radio:[['LT','There! Signal flares on the road. Go meet them!']],done:()=>torgauMeet()}),
-  {base:'MEETING ON THE ELBE',label:'MEETING ON THE ELBE',test:()=>!!MS.f.fin,mark:()=>[]},
+  destroyT('KNOCK OUT THE LAST TIGER',()=>[MS.f.tiger],{radio:[['SGT','Tiger II ahead. There’s a launcher at the far end of the bridge.']],
+    init:()=>{MS.f.tigerActive=true;},done:()=>{MS.f.tigerActive=false;}}),
+  goTo('LINK UP WITH THE RED ARMY',TORGAU_RALLY.x,TORGAU_RALLY.z,5,{init:()=>signalTorgauRally(),
+    radio:[['LT','Green flare to the right of the road. That’s the rendezvous.']]}),
+  {base:'MEETING ON THE ELBE',label:'MEETING ON THE ELBE',init:()=>torgauMeet(),test:()=>!!MS.f.fin,mark:()=>[]},
 ];
 
 // ---------------------------------------------------------------- campaign table
@@ -3410,26 +3657,26 @@ const MISSIONS=[
    atmos:{fog:0xd4dce4,near:6,far:110,hemi:[0xe8eef8,0x8a96a8,2.1],sun:[0xe8eef8,1.2],sunPos:[20,50,30],zen:0x9aa8b8,cL:0xdce4ec,cD:0x9aa6b4,cover:0.9,water:false,gun:2.1,dith:0.06},
    aggr:0.92,acc:0.74,squad:true,vis:0.9,height:hgtBast,pads:[],paint:paintBast,craters:()=>{},build:buildBast,spawn:spawnBast,tick:tickBast,start:{x:0,z:108,yaw:0},
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'BASTOGNE RELIEVED',stages:STG_BAST},
-  {id:'bridge',short:'THE BRIDGE',name:'THE BRIDGE',loc:'REMAGEN - 7 MARCH 1945, 15:30',par:1300,act:3,pal:['#6a7a9a','#4a5a50','#2a3038'],mood:'calm',mkey:13,
+  {id:'bridge',waterCenter:60,short:'THE BRIDGE',name:'THE BRIDGE',loc:'REMAGEN - 7 MARCH 1945, 15:30',par:1300,act:3,pal:['#6a7a9a','#4a5a50','#2a3038'],mood:'calm',mkey:13,
    brief:['The Ludendorff Bridge at Remagen is the last intact Rhine crossing.','The Germans have wired it to blow.','Clear the town, cut the demolition wires and race across.','Destroy the MG towers and hold the east bank.'],
    objs:['CLEAR THE TOWN, CUT THE WIRES','CROSS, DESTROY THE TOWERS, HOLD THE BRIDGEHEAD'],
    atmos:{fog:0xa8b4bc,near:30,far:250,hemi:[0xd0d8e0,0x5a5a4c,1.9],sun:[0xfff0d0,1.6],sunPos:[30,60,40],zen:0x8aa0b8,cL:0xe8ecf0,cD:0x8a9098,cover:0.7,water:true,gun:2.0,dith:0.06},
    aggr:0.92,acc:0.74,squad:true,vis:1,height:hgtBridge,pads:[],paint:paintBridge,craters:()=>{},build:buildBridge,spawn:spawnBridge,tick:tickBridge,start:{x:0,z:128,yaw:0},
-   objectives(){return[];},markers(){return[];},star3:{text:'KILL 45 ENEMIES',test:()=>stats.kills>=45},winMsg:'THE RHINE IS CROSSED',stages:STG_BRIDGE},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 30 ENEMIES',test:()=>stats.kills>=30},winMsg:'THE RHINE IS CROSSED',stages:STG_BRIDGE},
   {id:'gotter',usArt:'ally_usw',deArt:'german_w',short:'GOTTERDAMMERUNG',name:'GOTTERDAMMERUNG',loc:'ALPINE REDOUBT - APRIL 1945',par:1400,act:3,pal:['#8aa0c0','#e0e8f0','#4a4a58'],mood:'tense',mkey:14,
    brief:['The rumoured Alpine Redoubt: the last Nazi fortress.','Fight up through a mountain pass held by SS mountain troops.','Destroy the flak guns, breach the gate and blow the command bunker.','Then outrun the avalanche.'],
    objs:['CLEAR THE PASS, DESTROY THE FLAK','BREACH THE GATE, DESTROY THE BUNKER, ESCAPE'],
    atmos:{fog:0xd0dce8,near:14,far:180,hemi:[0xe8eef8,0x8a96a8,2.2],sun:[0xfff0d8,1.7],sunPos:[20,70,30],zen:0x7aa0d0,cL:0xe4ecf4,cD:0xa0b0c4,cover:0.5,water:false,gun:2.2,dith:0.06},
-   aggr:0.88,acc:0.72,squad:true,vis:1,height:hgtGot,pads:[],paint:paintGot,craters:()=>{},build:buildGot,spawn:spawnGot,tick:tickGot,start:{x:0,z:150,yaw:0},
-   objectives(){return[];},markers(){return[];},star3:{text:'KILL 40 ENEMIES',test:()=>stats.kills>=40},winMsg:'THE REDOUBT IS BURIED',stages:STG_GOT},
-  {id:'torgau',deArt:'german_ss',short:'TORGAU',name:'TORGAU',loc:'ELBE RIVER - 25 APRIL 1945',par:1200,act:3,pal:['#a8c4dc','#7a9a5a','#3a5a3a'],mood:'calm',mkey:15,
+   aggr:0.88,acc:0.72,squad:true,vis:1,height:hgtGot,pads:[{x:-9,z:-132,w:14,d:8},{x:8,z:-124,w:9,d:6}],paint:paintGot,craters:()=>{},build:buildGot,spawn:spawnGot,tick:tickGot,start:{x:0,z:150,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'ESCAPE WITH AT LEAST 75 HEALTH',test:()=>P.hp>=75},winMsg:'THE REDOUBT IS BURIED',stages:STG_GOT},
+  {id:'torgau',waterCenter:60,deArt:'german_ss',short:'TORGAU',name:'TORGAU',loc:'ELBE RIVER - 25 APRIL 1945',par:1200,act:3,pal:['#a8c4dc','#7a9a5a','#3a5a3a'],mood:'calm',mkey:15,
    brief:['April 1945. The Third Reich is collapsing.','American patrols race east to the Elbe.','Cross the wrecked bridge and break the last SS line.','Meet the Red Army on the far bank.'],
    objs:['CROSS THE ELBE','BREAK THE LAST SS LINE, MEET THE RED ARMY'],
    atmos:{fog:0xbcc8c0,near:30,far:240,hemi:[0xe0e8e0,0x5a6a4c,2.0],sun:[0xfff4d8,1.7],sunPos:[30,60,40],zen:0x88a8c8,cL:0xecf0ec,cD:0x98a498,cover:0.55,water:true,gun:2.1,dith:0.06},
-   aggr:0.88,acc:0.72,squad:true,vis:1,height:hgtTorgau,pads:[],paint:paintTorgau,craters:()=>{},build:buildTorgau,spawn:spawnTorgau,start:{x:0,z:128,yaw:0},
-   objectives(){return[];},markers(){return[];},star3:{text:'KILL 35 ENEMIES',test:()=>stats.kills>=35},winMsg:'THE WAR IN EUROPE IS WON',stages:STG_TORGAU},
+   aggr:0.88,acc:0.72,squad:true,vis:1,height:hgtTorgau,pads:[],paint:paintTorgau,craters:()=>{},build:buildTorgau,spawn:spawnTorgau,tick:tickTorgau,start:{x:0,z:128,yaw:0},
+   objectives(){return[];},markers(){return[];},star3:{text:'KILL 12 ENEMIES',test:()=>stats.kills>=12},winMsg:'THE WAR IN EUROPE IS WON',stages:STG_TORGAU},
 ];
-for(const m of MISSIONS)if(m.stages){m.objectives=()=>m.stages.map((s,i)=>({t:lab(s),d:i<SG.i,h:i>SG.i}));
+for(const m of MISSIONS)if(m.stages){m.objectives=()=>m.stages.map((s,i)=>({t:i===SG.i?lab(s):s.base,d:i<SG.i,h:i>SG.i}));
   m.markers=()=>{const s=m.stages[SG.i];return s&&s.mark?s.mark(s).map(p=>({p})):[];};
   const old=m.tick;m.tick=dt=>{stageTick(dt);if(old)old(dt);};}
 MS=MISSIONS[0];
