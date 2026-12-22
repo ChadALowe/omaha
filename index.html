@@ -1108,7 +1108,7 @@ function gore(p,heavy,head){const n=heavy?26:7;for(let i=0;i<n;i++)PS.solid.add(
 function brass(w){if(w.rocket)return;const r=new V3(Math.cos(P.yaw),0,-Math.sin(P.yaw)),c=cam.position;PS.solid.add(c.x+r.x*0.25,c.y-0.15,c.z+r.z*0.25,r.x*R(1.5,2.5),R(1.5,2.5),r.z*R(1.5,2.5),1.2,[0.9,0.7,0.25]);}
 function vol(p){return clamp(1-Math.hypot(p.x-P.x,p.z-P.z)/260,0.03,1);}
 const spriteGun=id=>weaponArt && !ART['gun_'+id]?.custom &&
-  (id==='garand'||id==='colt'||id==='coltsd');
+  ['garand','colt','coltsd','thompson','bar','trench'].includes(id);
 function gunMuzzleWorld(){
   const mount=activeMount();if(mount)return mount.pivot.localToWorld(mount.muzzle.clone());
   if(spriteGun(inst().id)){
@@ -1120,7 +1120,7 @@ function playerShoot(){
   const w=def();cam.updateMatrixWorld(true);const base=new V3();cam.getWorldDirection(base);
   const right=new V3().crossVectors(base,new V3(0,1,0)).normalize(),up=new V3().crossVectors(right,base);
   // A settled single shot through the generated sights lands on the post.
-  const sp=lerp(w.spread,!activeMount()&&spriteGun(inst().id)?0:w.ads,P.ads)+P.bloom+(P.spdNow>1?0.012:0)*(1-P.ads*0.5);const o=cam.position.clone();
+  const sp=lerp(w.spread,!activeMount()&&!w.pellets&&!w.auto&&spriteGun(inst().id)?0:w.ads,P.ads)+P.bloom+(P.spdNow>1?0.012:0)*(1-P.ads*0.5);const o=cam.position.clone();
   let muzzle;try{muzzle=gunMuzzleWorld();}catch(e){muzzle=o.clone();}
   const quiet=w.quiet;noise(P.x,P.z,quiet?5:w.rocket?70:42);
   stats.shots++;let anyHit=false;
@@ -1411,7 +1411,7 @@ function stepReload(dt){
   P.reloadT=Math.max(0,P.reloadT-dt);
   if(spriteGun(inst().id)){
     const t=1-P.reloadT/P.reloadTot;
-    const beats=def().pistol?[.21,.57,.73,.81]:[.23,.54,.63,.75];
+    const beats=def().shellReload?[.56]:def().pistol?[.21,.57,.73,.81]:[.23,.54,.63,.75];
     for(const beat of beats)if(previous<beat&&t>=beat)sfx.clack();
   }
   if(!P.reloadT)finishReload();

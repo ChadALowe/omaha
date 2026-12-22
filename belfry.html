@@ -98,8 +98,16 @@ body{touch-action:auto}
  footer{bottom:0;left:5vw;right:5vw}
  #audio{min-height:30px}
 }
+#kit{margin:0 0 2.5vh}
+#kit div{display:flex;gap:4px}
+#kit button{border:1px solid #c9aa765e;letter-spacing:.04em;background:#0b1012cf;padding:.5em .9em;font:700 clamp(12px,1.75vh,18px) monospace}
+#kit button[aria-pressed=true]{border-color:#ffc161;color:#ffc161;background:#372617}
+#kit output{display:block;margin-top:7px;font:600 clamp(11px,1.65vh,16px) monospace;color:#ffe6b8}
+@media(max-width:460px){#kit button{padding:.4em .6em}}
+@media(max-height:560px){#menu{padding:0 5vw 8vh}#stamp{display:none}#logo{width:47vh;margin:0 0 1vh}#story{font-size:12px;max-width:min(80vw,470px);margin:1.5vh 0}footer{bottom:0}#kit{margin-bottom:2vh}}
+@media(max-height:350px){#logo{display:none}}
 </style><canvas id="world" ></canvas><canvas id="hud"></canvas><div id="shade"></div>
-<div id="menu"><div id="stamp">NORMANDY &nbsp;/&nbsp; 06 JUN 1944</div><canvas id="logo" width="900" height="218"></canvas><h2 id="chapter">THE BELFRY</h2><p id="story">A field hospital is still occupied. The guns open up at dusk. Find the missing signaller and call off the barrage.</p><nav><button id="start">DEPLOY</button><button id="guide">CONTROLS</button></nav><footer><a href="./index.html">‹ MAIN MENU</a><button id="audio">◖)) &nbsp; SOUND ON</button></footer>
+<div id="menu"><div id="stamp">NORMANDY &nbsp;/&nbsp; 06 JUN 1944</div><canvas id="logo" width="900" height="218"></canvas><h2 id="chapter">THE BELFRY</h2><p id="story">A field hospital is still occupied. The guns open up at dusk. Find the missing signaller and call off the barrage.</p><div id="kit"><div role="group" aria-label="Primary weapon"></div><output id="kitInfo" aria-live="polite"></output></div><nav><button id="start">DEPLOY</button><button id="guide">CONTROLS</button></nav><footer><a href="./index.html">‹ MAIN MENU</a><button id="audio">◖)) &nbsp; SOUND ON</button></footer>
 <div hidden id="panel"><h2>FIELD MANUAL</h2><p>W A S D     Move   ·   Shift to run
 Mouse       Look   ·   Arrows to turn
 Left click  Fire   ·   Hold right for iron sights
@@ -736,9 +744,31 @@ function clearActors(){
  for(const a of agents){scene.remove(a.sprite,a.fire,a.shade);a.sprite.material.dispose();a.fire.material.dispose();a.shade.material.dispose();a.shade.geometry.dispose()}
  agents.length=0
 }
+const primaries=[
+ {id:'garand',name:'M1 GARAND',cap:8,rate:.245,dmg:77,kick:1,reload:1.87,mode:'Semi-auto rifle',supply:7},
+ {id:'thompson',name:'THOMPSON',cap:30,rate:.085,dmg:28,kick:.43,reload:2.4,mode:'Rapid automatic',supply:4},
+ {id:'trench',name:'M97',cap:5,rate:.85,dmg:20,kick:1.2,reload:.55,mode:'Pump shotgun',supply:6},
+ {id:'bar',name:'BAR',cap:20,rate:.11,dmg:50,kick:.83,reload:2.8,mode:'Heavy automatic',supply:4}
+];
+const sidearm={id:'coltsd',name:'M1911 SD',cap:7,rate:.21,dmg:48,kick:.58,reload:1.62};
+let primary=primaries[0];
+const equipped=()=>p.slot?sidearm:primary;
+const kitButtons=$('kit').querySelector('div');
+function choosePrimary(w){
+ primary=w;
+ for(const button of kitButtons.children)button.setAttribute('aria-pressed',String(button.value===w.id));
+ $('kitInfo').textContent=w.mode+' · '+w.cap+' '+(w.id==='trench'?'shells':'rounds')+'  +  M1911 SD';
+}
+for(const w of primaries){
+ const button=document.createElement('button');
+ button.value=w.id;button.textContent=w.name;
+ button.onclick=()=>choosePrimary(w);
+ kitButtons.append(button);
+}
+choosePrimary(primary);
 function reset(cp){
  queuedSlot=null;shotAt=-10;clearActors();if(!cp)lineCut=false;time=0;stage=cp;checkpoint=cp;stageTime=0;alarm=false;lines=[];noticeTime=0;
- p={x:cp?3:0,z:cp?-23:23,eye:1.58,yaw:cp?pi:0,pitch:0,hp:100,slot:0,mag:[8,7],ammo:[56,35],low:false};
+ p={x:cp?3:0,z:cp?-23:23,eye:1.58,yaw:cp?pi:0,pitch:0,hp:100,slot:0,mag:[primary.cap,7],ammo:[primary.cap*primary.supply,35],low:false};
  ads=held=false;aim=kick=hurt=hit=knife=swap=reload=cool=bob=speed=lean=use=0;stepTime=0;
  gate.open=!!cp;doorT=cp?1:0;loot.forEach(l=>l.g.visible=true);keys.clear();
  cole=person(-1.55,20.25,true);cole.face=pi;stan=person(4.4,-25.4,true);
@@ -778,29 +808,48 @@ function damage(a,h,source=p){
  react(a,source.x,source.z,true);a.wait=max(a.wait,.23);seekCover(a)
 }
 function fire(melee=false){
- if(cool>0||swap>0||knife>0||(!melee&&reload))return;
+ if(cool>0||swap>0||knife>0)return;
+ if(!melee&&reload){
+  if(equipped().id!=='trench'||!p.mag[p.slot])return;
+  reload=0;
+ }
  alignView();
- const pistol=p.slot===1;
+ const pistol=p.slot===1,w=equipped(),pump=w.id==='trench';
  if(melee){knife=.43;reload=0;cool=.51;sound(2300,90,.4,.25,0,true)}
  else{
   if(!p.mag[p.slot]){if(!p.ammo[p.slot])note('EMPTY  /  SWAP WEAPON');else startReload();return}
-  shotAt=time;lastClip=!pistol&&p.mag[0]===1;p.mag[p.slot]--;cool=pistol?.21:.245;bang(pistol?.32:.93,pistol);kick=pistol?.58:1;
-  if(!pistol){flash.intensity=12;flash.position.copy(cam.position);if(!p.mag[0])sound(1850,1740,.39,.58,.24)}
+  shotAt=time;lastClip=w.id==='garand'&&p.mag[0]===1;
+  p.mag[p.slot]--;cool=w.rate;kick=w.kick;
+  bang(pistol?.32:.37+.56*kick,pistol);
+  if(pump){sound(810,150,.34,.16,.26,true);sound(1400,280,.26,.12,.46,true)}
+  if(!pistol){flash.intensity=12;flash.position.copy(cam.position);if(lastClip)sound(1850,1740,.39,.58,.24)}
  }
- let dir=cam.getWorldDirection(new V()),near=trace(p.x,cam.position.y,p.z,dir.x,dir.y,dir.z,melee?2.18:85),target=null,head=false;
+ const forward=cam.getWorldDirection(new V());
+ const count=!melee&&pump?9:1;
+ let confirmed=false;
+ for(let i=0;i<count;i++){
+ let dir=forward.clone();
+ if(i){
+  const angle=(i+rand()*.6)*pi/4,radius=(.035+rand()*.04)*(1-.27*aim);
+  dir.x+=cos(p.yaw)*cos(angle)*radius;dir.z-=sin(p.yaw)*cos(angle)*radius;
+  dir.y+=sin(angle)*radius;dir.normalize();
+ }
+ let near=trace(p.x,cam.position.y,p.z,dir.x,dir.y,dir.z,melee?2.18:85),target=null,head=false;
  for(let a of agents){
   if(a.friend||a.hp<=0)continue;
   let dx=a.x-p.x,dz=a.z-p.z,d=(dx*dir.x+dz*dir.z)/(dir.x**2+dir.z**2),y=cam.position.y+dir.y*d;
-  if(!melee&&dist(a)<(pistol?4.5:26))react(a,p.x,p.z,false);
+  if(!i&&!melee&&dist(a)<(pistol?4.5:26))react(a,p.x,p.z,false);
   if(d<0||d>near||y<0||y>1.91-.69*a.duck||hypot(dx-dir.x*d,dz-dir.z*d)>(melee?.73:.38))continue;
   target=a;head=y>1.56-.69*a.duck;near=d
  }
- if(target){damage(target,melee?120:head?130:pistol?48:77);sound(470,60,.3,.18,0,true)}
- else if(near<70&&!melee)spark(p.x+dir.x*near,cam.position.y+dir.y*near,p.z+dir.z*near);
+ if(target){damage(target,melee?120:head?(pump?40:130):w.dmg);confirmed=true}
+ else if(near<70&&!melee&&i<3)spark(p.x+dir.x*near,cam.position.y+dir.y*near,p.z+dir.z*near);
+ }
+ if(confirmed)sound(470,60,.3,.18,0,true);
  if(!melee)p.pitch+=kick*(aim>.5?.011:.019)
 }
-function startReload(){if(reload||knife||swap||!p.ammo[p.slot]||p.mag[p.slot]===(p.slot?7:8))return;
- reload=reloadLength=p.slot?1.62:1.87;
+function startReload(){if(reload||knife||swap||!p.ammo[p.slot]||p.mag[p.slot]===equipped().cap)return;
+ reload=reloadLength=equipped().reload;
  sound(2200,350,.25,.16,0,true);
 }
 
@@ -886,7 +935,7 @@ function update(){
  for(let l of loot)if(l.g.visible){
   l.g.position.y=.38+sin(time*3+l.x)*.055;
   if(dist(l)<1.34&&(!l.med||p.hp<100)){
-    if(l.med)p.hp=min(100,p.hp+42);else{p.ammo[0]+=24;p.ammo[1]+=14}
+    if(l.med)p.hp=min(100,p.hp+42);else{p.ammo[0]+=primary.cap*3;p.ammo[1]+=14}
     l.g.visible=false;note(l.med?'FIRST AID':'AMMUNITION');sound(550,970,.19,.2)
   }
  }
@@ -939,21 +988,23 @@ function advanceWeapon(dt) {
  const previous = 1 - reload/reloadLength;
  reload = max(0, reload-dt);
  const progress = 1 - reload/reloadLength;
- const beats = p.slot ? [[.21,930],[.57,820],[.73,1980],[.81,620]]
+ const beats = equipped().id==='trench' ? [[.56,1100]] : p.slot ? [[.21,930],[.57,820],[.73,1980],[.81,620]]
                       : [[.23,1380],[.54,940],[.63,2740],[.75,750]];
  for (const [beat,frequency] of beats) {
   if (previous < beat && progress >= beat) sound(frequency,frequency*.22,.27,.1,0,true);
  }
  if (!reload) {
-  const rounds = min(p.ammo[p.slot], (p.slot ? 7 : 8) - p.mag[p.slot]);
+  const w=equipped();
+  const rounds=min(p.ammo[p.slot],w.id==='trench'?1:w.cap-p.mag[p.slot]);
   p.mag[p.slot] += rounds;
   p.ammo[p.slot] -= rounds;
+  if(w.id==='trench'&&!held)startReload();
  }
 }
 
 function viewWeapon(c) {
  weaponArt.draw(c, {
-  width:W,height:H, pistol:p.slot===1, kick, aim, speed, bob, lean, lastClip,
+  width:W,height:H, id:equipped().id, pistol:p.slot===1, kick, aim, speed, bob, lean, lastClip,
   shotAge:time-shotAt, knife:knife/.43,
   lower:smooth(0,1,sin(pi*swap/.44)), reload:reload?1-reload/reloadLength:0
  });
@@ -975,7 +1026,7 @@ function touchHud(){
  mobileText('mobileIndex','FOX / 0'+(stage+1));
  mobileText('mobileOrder',objectives[stage]);
  mobileText('mobileBearing',bearingLabel());
- mobileText('mobileGun',p.slot?'M1911 SD':'M1 GARAND');
+ mobileText('mobileGun',equipped().name);
  mobileText('mobileCount',p.mag[p.slot]);
  mobileText('mobileReserve','/ '+p.ammo[p.slot]);
  const ammo=reload?'RELOADING':p.mag[p.slot]?'':p.ammo[p.slot]?'TAP RLD':'SWAP WEAPON';
@@ -1018,7 +1069,7 @@ function hud(){
  rect(13,base-22,92,30,'#101419cf');rect(22,base-12,12,4,g);rect(26,base-16,4,12,g);text(p.hp,42,base,19,p.hp<31?'#ff7354':'#fff3d6');
  for(let j=0;j<10;j++)rect(20+j*7.7,base+3,6,2,j*10<p.hp?g:'#4f493b');
  rect(W-147,base-22,134,30,'#101419cf');
- text(p.slot?'M1911 SD':'M1 GARAND',W-140,base-4,10,g);text(p.mag[p.slot],W-72,base+1,21);text('/ '+p.ammo[p.slot],W-46,base,11);
+ text(equipped().name,W-140,base-4,10,g);text(p.mag[p.slot],W-72,base+1,21);text('/ '+p.ammo[p.slot],W-46,base,11);
  let l=lines[0];
  if(l){let size=min(12,(W-34)/(l.text.length*.61+6)),y=max(78, H*.21);rect(X-l.text.length*size*.31-9,y-13,l.text.length*size*.62+18,20,'#090b0ce0');text(l.who,X,y-17,11,g,'center');text(l.text,X,y+1,size,'#fff0d7','center')}
  if(!touch&&time<9&&aim<.25&&!reload)text('WASD  MOVE    Q  SWAP    F  KNIFE    TAB  BEARING',X,H-10,min(10,(W-290)/30),'#edd9b8','center');
@@ -1055,6 +1106,7 @@ function render(t){
 let looking=false;
 function release(){keys.clear();held=ads=looking=false;clearFingers()}
 function screen(state,title,story,button){
+ $('kit').hidden=state==='pause'||(state==='lost'&&!!checkpoint);
  mode=state;release();$('menu').hidden=false;$('touch').hidden=true;$('chapter').textContent=title;$('story').textContent=story;$('start').textContent=button;document.exitPointerLock?.()
 }
 function pause(){if(mode==='play')screen('pause','PAUSED',objectives[stage]+'.','RESUME')}
@@ -1086,7 +1138,7 @@ function press(code){
 onkeydown=e=>{
  if(e.repeat)return;
  if(!$('panel').hidden){if(e.code==='Escape')$('panel').hidden=true;return}
- if(mode!=='play'){if(e.code==='Enter'){e.preventDefault();play()}return}
+ if(mode!=='play'){if(e.target.closest?.('#kit'))return;if(e.code==='Enter'){e.preventDefault();play()}return}
  e.preventDefault();press(e.code)
 };
 onkeyup=e=>keys.delete(e.code);onblur=pause;

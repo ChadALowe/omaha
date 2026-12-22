@@ -5,6 +5,11 @@ Play the 18 missions of **The Long Road** and **Shadow Tide** from Campaign.
 immediately, and return via Main Menu when paused or at the end. It has its
 own checkpoint and leaves campaign stars and unlocks alone.
 
+In The Belfry, choose the M1 Garand, Thompson, M97 or BAR before deploying.
+All four come with a suppressed M1911. Hold Fire for automatic bursts with
+the Thompson or BAR. The M97 reloads one shell at a time. Fire to interrupt
+once a shell is loaded. A checkpoint retry keeps your primary selection.
+
 ## Play
 
 Open the extracted `Omaha.html` from a packaged build in a current browser
@@ -28,7 +33,7 @@ phone, play in landscape and use the onscreen controls.
 
 ## Artwork
 
-- `weapons.js` shares the layered first-person Garand, M1911, M1911 SD and
+- `weapons.js` shares the layered first-person Garand, Thompson, M97, BAR, M1911, M1911 SD and
   knife artwork with The Belfry. The other guns keep their individual models.
 - `soldiers.js` animates standard US and German troops from the generated
   sheets. The specialist, winter and modern uniforms keep their own strips.
