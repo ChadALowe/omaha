@@ -30,7 +30,7 @@ HTMLElement.prototype.requestPointerLock = () => Promise.resolve();
 """
 
 DEPLOY = """
-({index, scoped}) => {
+({index, scoped, kit}) => {
   const g = window.__game, p = g.P;
   const id = g.MISSIONS[index].id;
   function check(condition, message) {
@@ -58,6 +58,7 @@ DEPLOY = """
   g.selectMission(index);
   check(g.state === 'brief' && g.MS.id === id, 'mission selection');
   if (scoped) g.setSel(5);
+  if (kit) g.setSel(kit.slot);
   g.deploy();
   p.invul = true;
   tick(24);
@@ -65,12 +66,12 @@ DEPLOY = """
   check([p.x,p.y,p.z,...g.cam.position.toArray()].every(Number.isFinite), 'camera');
   const mounted = id === 'water' || id === 'flak';
   const modern = ['dead-channel','glass-quarter','last-light'].includes(id);
-  const primary = scoped ? 'springfield' : mounted ? 'bar' : modern ? 'l119' : 'garand';
+  const primary = kit ? kit.id : scoped ? 'springfield' : mounted ? 'bar' : modern ? 'l119' : 'garand';
   const secondary = modern ? 'p226' : g.MS.silPistol ? 'coltsd' : 'colt';
   const [rifle, pistol] = p.slots;
   check(rifle.id === primary && p.wi === 0 && pistol.id === secondary, 'loadout');
   check(!!p.heli?.mount === mounted, 'mounted gun state');
-  check(g.views[primary].g.visible === (!mounted && primary !== 'garand'), '3D weapon visibility');
+  check(g.views[primary].g.visible === (!mounted && !kit && primary !== 'garand'), '3D weapon visibility');
   for (const u of g.units) {
     const map = u.spr.material.map;
     check(map.image.width > 0 && map.image.height > 0, 'missing sprite for ' + u.art);
@@ -157,6 +158,10 @@ def exercise(browser, url):
         result = page.evaluate(DEPLOY, {"index": i, "scoped": False})
         print("Pass", *result, flush=True)
     print("Scope", *page.evaluate(DEPLOY, {"index": ids.index("bocage"), "scoped": True}))
+    for slot, weapon in [(2, "thompson"), (6, "trench"), (4, "bar")]:
+        print("Kit", *page.evaluate(DEPLOY, {
+            "index": ids.index("bocage"), "kit": {"slot": slot, "id": weapon},
+        }), flush=True)
     assert not errors, errors
 
 
