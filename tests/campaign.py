@@ -1,0 +1,175 @@
+"""Campaign smoke test. Run with Python, Playwright and Chromium installed.
+
+    python tests/campaign.py
+
+Serves this checkout on a temporary loopback port. No unlocks or saves needed.
+"""
+
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from shutil import which
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class GameFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # Most optional sprite overrides intentionally return 404.
+
+
+# Drive the normal game update and input handlers, independent of GPU frame rate.
+# Keep Playwright's own animation frames working.
+INIT = """
+const raf = window.requestAnimationFrame;
+window.requestAnimationFrame = callback => callback.name === 'frame' ? 0 : raf(callback);
+HTMLElement.prototype.requestPointerLock = () => Promise.resolve();
+"""
+
+DEPLOY = """
+({index, scoped}) => {
+  const g = window.__game, p = g.P;
+  const id = g.MISSIONS[index].id;
+  function check(condition, message) {
+    if (!condition) throw Error(id + ': ' + message);
+  }
+  function tick(count) {
+    for (let n = 0; n < count; n++) {
+      g.update(1 / 30);
+      if (g.CIN.on) g.onKey('Space');
+      g.poseGun(1 / 30);
+    }
+  }
+  const wrap = document.getElementById('wrap');
+  function mouse(type, button) {
+    wrap.dispatchEvent(new MouseEvent(type, {button, bubbles: true}));
+  }
+  function fire() {
+    const shots = g.stats().shots;
+    mouse('mousedown', 0);
+    tick(1);
+    mouse('mouseup', 0);
+    check(g.stats().shots === shots + 1, 'fire did not register');
+  }
+
+  g.selectMission(index);
+  check(g.state === 'brief' && g.MS.id === id, 'mission selection');
+  if (scoped) g.setSel(5);
+  g.deploy();
+  p.invul = true;
+  tick(24);
+  check(g.state === 'play' && !g.CIN.on, 'intro did not exit to play');
+  check([p.x,p.y,p.z,...g.cam.position.toArray()].every(Number.isFinite), 'camera');
+  const mounted = id === 'water' || id === 'flak';
+  const modern = ['dead-channel','glass-quarter','last-light'].includes(id);
+  const primary = scoped ? 'springfield' : mounted ? 'bar' : modern ? 'l119' : 'garand';
+  const secondary = modern ? 'p226' : g.MS.silPistol ? 'coltsd' : 'colt';
+  const [rifle, pistol] = p.slots;
+  check(rifle.id === primary && p.wi === 0 && pistol.id === secondary, 'loadout');
+  check(!!p.heli?.mount === mounted, 'mounted gun state');
+  check(g.views[primary].g.visible === (!mounted && primary !== 'garand'), '3D weapon visibility');
+  for (const u of g.units) {
+    const map = u.spr.material.map;
+    check(map.image.width > 0 && map.image.height > 0, 'missing sprite for ' + u.art);
+    check([...u.spr.position.toArray(),...map.offset.toArray(),u.spr.material.rotation]
+      .every(Number.isFinite), 'invalid sprite pose for ' + u.art);
+    if (u.art === 'ally' || u.art === 'german') {
+      check(map.image.width > 512 && map.image.height > 64, 'missing animation atlas for ' + u.art);
+    }
+  }
+  g.render();
+  g.drawUI();
+  check(g.renderer.info.render.calls > 0 && !g.renderer.getContext().isContextLost(), 'WebGL');
+
+  if (mounted) {
+    const mag = rifle.mag;
+    g.onKey('KeyQ');
+    g.onKey('KeyR');
+    fire();
+    check(!p.reloadT && !p.nextSlot && rifle.mag === mag && !p.wi, 'mounted gun changed infantry kit');
+  } else if (scoped) {
+    mouse('mousedown', 2);
+    tick(9);
+    g.drawUI();
+    check(p.ads === 1 && !g.views.springfield.g.visible && g.cam.fov < 20, 'scope');
+    mouse('mouseup', 2);
+  } else if (['drop', 'bocage', 'dead-channel'].includes(id)) {
+    mouse('mousedown', 2);
+    tick(9);
+    for (const item of [rifle, pistol]) {
+      if (item === pistol) {
+        g.onKey('KeyQ');
+        tick(2);
+        check(!p.wi && p.swapT > 0, 'new gun appeared before the old one lowered');
+        tick(24);
+        check(p.wi === 1 && !p.swapT, 'sidearm draw');
+      }
+      check(p.ads === 1, 'sights did not settle for ' + item.id);
+      g.drawUI();
+      const {mag, res} = item;
+      fire();
+      check(item.mag === mag - 1, 'round count for ' + item.id);
+      g.onKey('KeyR');
+      tick(Math.floor(15 * p.reloadTot));
+      g.drawUI();
+      check(p.reloadT > 0 && !p.ads && item.res === res, 'reload timing for ' + item.id);
+      tick(Math.ceil(15 * p.reloadTot) + 12);
+      check(!p.reloadT && item.mag === mag && item.res === res - 1 && p.ads === 1,
+            'reload completion for ' + item.id);
+    }
+    mouse('mouseup', 2);
+    g.onKey('KeyF');
+    tick(6);
+    g.drawUI();
+    check(p.slash > 0 && !p.ads, 'knife');
+    tick(12);
+    pistol.mag = 1;
+    fire();
+    g.onKey('KeyQ');
+    tick(20);
+    check(!p.autoLoad && !p.reloadT && !p.wi && !pistol.mag, 'stale automatic reload after swap');
+    fire();
+    g.onKey('KeyR');
+    tick(7);
+    const ammo = rifle.mag + rifle.res;
+    g.onKey('KeyQ');
+    tick(20);
+    check(!p.reloadT && p.wi === 1 && rifle.mag + rifle.res === ammo, 'cancelled reload');
+  }
+  return [id, primary, secondary, g.units.length];
+}
+"""
+
+
+def exercise(browser, url):
+    page = browser.new_page(viewport={"width": 800, "height": 450})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script(INIT)
+    page.goto(url)
+    page.wait_for_function("!!window.__game", timeout=90000)
+    ids = page.evaluate("__game.MISSIONS.map(m => m.id)")
+    assert len(set(ids)) == len(ids) == 18, ids
+    for i in range(len(ids)):
+        result = page.evaluate(DEPLOY, {"index": i, "scoped": False})
+        print("Pass", *result, flush=True)
+    print("Scope", *page.evaluate(DEPLOY, {"index": ids.index("bocage"), "scoped": True}))
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    files = partial(GameFiles, directory=str(ROOT))
+    with ThreadingHTTPServer(("127.0.0.1", 0), files) as server, sync_playwright() as pw:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = pw.chromium.launch(
+            executable_path=which("chromium"),
+            args=["--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],
+        )
+        try:
+            exercise(browser, f"http://127.0.0.1:{server.server_port}/")
+        finally:
+            browser.close()
+            server.shutdown()
