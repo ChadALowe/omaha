@@ -1,6 +1,6 @@
 # Campaign art assignments
 
-These are integration suggestions. The reserve is opt-in and never unlocks missions or alters objectives. Mission IDs match the entries in `MISSIONS` in [index.html](../index.html). Look up each asset in [manifest.json](manifest.json) before use. The cards are paintings, not playable geometry or screenshots. Use `briefings-west/<id>` for missions 1–9 and `briefings-east/<id>` for 10–18. For the separate operation use [the existing Belfry image](../previews/belfry.jpg).
+Shadow Tide now uses the last three eastern briefing cards, modern squad and contractor art, environmental props and [six weapon sets](MODERN.md). The table also lists ideas for future passes. The reserve is opt-in and never unlocks missions or alters objectives. Mission IDs match the entries in `MISSIONS` in [index.html](../index.html). Look up each asset in [manifest.json](manifest.json) before use. The cards are paintings, not playable geometry or screenshots. Use `briefings-west/<id>` for missions 1–9 and `briefings-east/<id>` for 10–18. For the separate operation use [the existing Belfry image](../previews/belfry.jpg).
 
 | Mission | Establishing view | Dressing and interactions |
 |---|---|---|

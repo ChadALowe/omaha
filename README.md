@@ -10,6 +10,20 @@ All four come with a suppressed M1911. Hold Fire for automatic bursts with
 the Thompson or BAR. The M97 reloads one shell at a time. Fire to interrupt
 once a shell is loaded. A checkpoint retry keeps your primary selection.
 
+## Shadow Tide
+
+Choose **Shadow Tide** on the title screen, open **Dead Channel** and choose
+a weapon. The raid at Keld Port leads into **Glass Quarter** and **Last Light**.
+You can start this act without completing the WWII missions.
+
+Pick the L119 Carbine, MP5-SD, L129 Marksman, Kite Bullpup, M12 Pump or Atlas LMG.
+Press **O** or tap **Sight** to cycle three compatible sights for your primary.
+Use **Q** or the sidearm card to change pistols before deploying.
+
+At Keld Port, stand by the panel beside the red container on the left until
+the bypass bar fills. Do this before reaching Port Control to keep three
+reinforcements away from Gate 03.
+
 ## Play
 
 Open the extracted `Omaha.html` from a packaged build in a current browser

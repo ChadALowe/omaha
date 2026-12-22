@@ -1,8 +1,8 @@
 # Modern weapon art
 
-[Inspect the modern sheets](http://127.0.0.1:8045/reserve/?q=modern-) after launching the [art browser](README.md). Use the dropdown for individual frames. No game code loads these assets yet.
+[Inspect the modern sheets](http://127.0.0.1:8045/reserve/?q=modern-) after launching the [art browser](README.md). Use the dropdown for individual frames. Shadow Tide loads WebP copies from `art/`. The source PNGs stay outside the offline build.
 
-The [primary sheet](sheets/modern-primaries.png) follows the current Shadow Tide loadout. The [support sheet](sheets/modern-support.png) is concept art for possible additions. The bullpup, shotgun and light machine gun names below are reserve IDs only. Keep the WWII trench gun, M60 and mounted weapons separate.
+The [primary sheet](sheets/modern-primaries.png) follows the current Shadow Tide loadout. The [support sheet](sheets/modern-support.png) supplies the playable Kite Bullpup, M12 Pump and Atlas LMG. Keep the WWII trench gun, M60 and mounted weapons separate.
 
 ## Anchors
 
@@ -24,11 +24,11 @@ node reserve/extract.mjs modern-primaries/l119-hip /tmp/l119-hip.png
 node reserve/extract.mjs modern-primaries/l119-ads /tmp/l119-ads.png
 ```
 
-Match the current pose system in `weapons.js`. Preserve aspect ratio and let the sleeve bases extend below the screen edge. At full aim, stop lateral sway. Avoid scaling the hip pose into the sight pose. Transition with a short lift using both images. Use gameplay timing for recoil and reserve the 3D model for reloads until matching frames exist. Keep custom sprites and the existing scope and mounted paths intact. The sidearms and inventory icons still use their current art.
+See `modernView` in [weapons.js](../weapons.js) for the hip and sight poses, muzzle registration, pump movement and reload timing. The first three weapons have separate magazine crops. The support weapons use the hip pose for reloads. Dedicated hand and belt animations would be useful additions. Keep the existing 3D fallback and custom sprite paths intact.
 
 ## Separate sight overlays
 
-[Modern optics](sheets/modern-optics.png) has three reflex housings, three magnified sight rims and three iron sights. These are independent pieces, not baked into the poses. Use an overlay only when replacing the corresponding housing. Preserve its center opening and test the sight against moving scenery. Check the upper edge of the green tube before using it at full size.
+The [optics sheet](sheets/modern-optics.png) supplies three groups of three. L119 and Kite use reflex sights. L129 uses scope rims over the live zoomed view in `drawScope`. MP5-SD, M12 and Atlas use iron sights. Change the selection with **O** or the Sight card on the loadout screen. Keep the opening clear and check the point of aim against a fixed target when adjusting a crop.
 
 ```sh
 node reserve/extract.mjs modern-optics/reflex /tmp/reflex.png --trim

@@ -241,6 +241,7 @@ body.mobile #wrap{
     <div class="campaigns">The Long Road &nbsp;·&nbsp; Shadow Tide</div>
     <nav aria-label="Main menu">
       <button type="button" id="campaign" disabled>Campaign <strong aria-hidden="true">»</strong></button>
+      <button type="button" id="shadow" disabled>Shadow Tide</button>
       <button type="button" id="guide">Controls</button>
     </nav>
     <a href="belfry.html">
@@ -268,12 +269,12 @@ body.mobile #wrap{
 </dialog>
 <script type="module">
 import * as THREE from 'three';
-import {loadInfantry,poseInfantry} from './soldiers.js';
+import {loadInfantry,poseInfantry,loadModernInfantry,poseModern} from './soldiers.js';
 import {loadWeaponArt} from './weapons.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 import {loadEnvironment} from './environment.js';
-import {imageURL} from './assets.js';
-const weaponArtReady=loadWeaponArt().catch(error=>{
+import {imageURL,loadImage} from './assets.js';
+const weaponArtReady=loadWeaponArt(true).catch(error=>{
   console.warn('Using the built-in weapon models',error);
   return null;
 });
@@ -840,7 +841,18 @@ Object.assign(GUNS,{
 });
 GUNS.m60={...GUNS.mg42,name:'M60 DOOR GUN',german:false,cap:100,res:400,rate:0.07,dmg:45,spread:0.012,ads:0.006,reload:6,move:0.9};
 const PRIMARIES=['garand','carbine','thompson','m3','bar','springfield','trench','bazooka'];
-const SAS_PRIMARIES=['l119','mp5sd','l129'];
+GUNS.bullpup={...GUNS.l119,name:'KITE BULLPUP',rate:.074,dmg:29,move:1.06,kick:.019,adsFov:54,reload:2.15,snd:'stg',desc:'Fast bursts. Mobile, with a sharp kick.'};
+GUNS.shotgun={...GUNS.trench,name:'M12 PUMP',modern:true,cap:7,res:35,rate:.68,reload:.49,desc:'Close quarters. Fire to interrupt shell loading.'};
+GUNS.lmg={...GUNS.m60,name:'ATLAS LMG',modern:true,cap:75,res:150,rate:.098,dmg:43,spread:.048,ads:.009,move:.78,reload:4.6,kick:.026,desc:'Sustained fire. Heavy, with a long belt change.'};
+const SAS_PRIMARIES=['l119','mp5sd','l129','bullpup','shotgun','lmg'];
+const sights=['REFLEX','TUBE','AMBER','BLACK SCOPE','TAN SCOPE','EYECUP','PEEP','NOTCH','WINGED'];
+const sightBase=id=>id==='l129'?3:['l119','bullpup'].includes(id)?0:6;
+const sightChoices={};
+const sightIndex=id=>sightChoices[id]??0;
+function cycleSight(){
+ const id=missionPrimaries()[loadSel];
+ if(weaponArt?.icons[id])sightChoices[id]=(sightIndex(id)+1)%3;
+}
 const missionPrimaries=()=>MS.primaries||PRIMARIES;
 // Sidearm variants have independent weapon IDs so drops and checkpoints preserve the kit.
 GUNS.hipower={...GUNS.colt,name:'HI-POWER',cap:13,res:39,dmg:30,kick:.022,rate:.14};
@@ -973,6 +985,9 @@ MODELS.p226=b=>{
   return{rear:[0,.063,.04],front:[0,.063,-.135],muzzle:[0,.038,-.145],lh:[-.021,-.06,.043],rh:[.008,-.058,.058],hip:[.096,-.12,-.28]};
 };
 MODELS.m60=MODELS.mg42;
+MODELS.bullpup=MODELS.l119;
+MODELS.shotgun=MODELS.trench;
+MODELS.lmg=MODELS.m60;
 for(const [id,base] of [['hipower','colt'],['compact','p226'],['coltsd','colt'],['p226sd','p226']]){
   MODELS[id]=b=>{
     const info=MODELS[base](b);
@@ -1060,6 +1075,7 @@ function spawnUnit(team,kind,x,z,o={}){const art=o.art||(team==='de'?(MS&&MS.deA
     art,target:null,burst:0,burstT:0,painT:0,fireFlash:0,deathT:0,dead:false,wp:[],stuck:0,gT:R(6,12),alert:true,sus:0,faceA:team==='us'?Math.PI:0,excl:0},o);
   s.position.set(u.x,u.y,u.z);
   if(s.material.map.image===infantryAtlas)poseInfantry(u,cam.position,T);
+  else if(modernAtlases.has(s.material.map.image))poseModern(u,cam.position);
   if(kind==='bmg')sh.visible=false;units.push(u);return u;}
 function removeUnit(u){scene.remove(u.spr);scene.remove(u.sh);u.spr.material.map.dispose();u.spr.material.dispose();const cl=clones[u.art||(u.team==='de'?'german':'ally')],i=cl.indexOf(u.spr.material.map);if(i>=0)cl.splice(i,1);}
 function germanKind(){const r=R(0,1);return r<0.6?'rifle':r<0.85?'smg':'stg';}
@@ -1108,7 +1124,7 @@ function gore(p,heavy,head){const n=heavy?26:7;for(let i=0;i<n;i++)PS.solid.add(
 function brass(w){if(w.rocket)return;const r=new V3(Math.cos(P.yaw),0,-Math.sin(P.yaw)),c=cam.position;PS.solid.add(c.x+r.x*0.25,c.y-0.15,c.z+r.z*0.25,r.x*R(1.5,2.5),R(1.5,2.5),r.z*R(1.5,2.5),1.2,[0.9,0.7,0.25]);}
 function vol(p){return clamp(1-Math.hypot(p.x-P.x,p.z-P.z)/260,0.03,1);}
 const spriteGun=id=>weaponArt && !ART['gun_'+id]?.custom &&
-  ['garand','colt','coltsd','thompson','bar','trench'].includes(id);
+  (!!weaponArt.icons[id]||['garand','colt','coltsd','thompson','bar','trench'].includes(id));
 function gunMuzzleWorld(){
   const mount=activeMount();if(mount)return mount.pivot.localToWorld(mount.muzzle.clone());
   if(spriteGun(inst().id)){
@@ -1444,7 +1460,7 @@ function onKey(c){
   if(c==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:0.5;}
   if(c==='KeyV'){postMat.uniforms.usePal.value=1-postMat.uniforms.usePal.value;}
   if(c==='KeyT'&&(state==='title'||state==='loadout'||state==='missions'))downloadTemplates();
-  if(state==='loadout'){if(c==='KeyQ')cycleSide();const n=+c.replace('Digit',''),count=missionPrimaries().length;if(n>=1&&n<=count)loadSel=n-1;if(c==='ArrowRight')loadSel=(loadSel+1)%count;if(c==='ArrowLeft')loadSel=(loadSel+count-1)%count;if(c==='Enter'||c==='Space')deploy();return;}
+  if(state==='loadout'){if(c==='KeyO')cycleSight();if(c==='KeyQ')cycleSide();const n=+c.replace('Digit',''),count=missionPrimaries().length;if(n>=1&&n<=count)loadSel=n-1;if(c==='ArrowRight')loadSel=(loadSel+1)%count;if(c==='ArrowLeft')loadSel=(loadSel+count-1)%count;if(c==='Enter'||c==='Space')deploy();return;}
   if(state==='missions'&&c==='KeyU'){SAVE.all=true;saveGame();}
   if(c==='KeyD'&&(state==='missions'||state==='brief'||state==='loadout'))cycleDiff();
   if(state==='brief'&&(c==='Enter'||c==='Space'))startFromBrief();
@@ -1584,6 +1600,7 @@ function update(dt){
     u.hitT=Math.max(0,(u.hitT||0)-dt);u.glint=Math.max(0,(u.glint||0)-dt);u.duck=lerp(u.duck||0,(u.duckT>0&&!u.dead)?1:0,Math.min(1,dt*9));
     const map=u.spr.material.map;
     if(map.image===infantryAtlas)poseInfantry(u,cam.position,T);
+    else if(modernAtlases.has(map.image))poseModern(u,cam.position);
     else{
     const hk=u.hitT/0.18;
     u.spr.scale.set(2*(1+0.1*hk),2*(1-0.08*hk),1);
@@ -1635,7 +1652,7 @@ function drawCustomGun(){
     weaponArt.draw(U,{
       width:RW,height:RH,id:inst().id,pistol:!!def().pistol,aim:P.ads,
       kick:P.kick*(def().pistol ? .58 : 1),speed:P.spdNow,bob:P.bob,lean:P.swayX*7,
-      shotAge:P.shotAge,lastClip:P.spentClip,lower,
+      shotAge:P.shotAge,optic:sightIndex(inst().id),lastClip:P.spentClip,lower,
       reload:P.reloadT?1-P.reloadT/P.reloadTot:0
     });
     return;
@@ -1645,8 +1662,13 @@ function drawCustomGun(){
   const bx=Math.cos(P.bob)*4*(1-a),by=Math.abs(Math.sin(P.bob))*4*(1-a)+P.kick*8+low;
   if(a>0.5&&ads?.custom)U.drawImage(ads.img,0,by*0.5,RW,RH);else U.drawImage(hip.img,bx,by,RW,RH);}
 function drawScope(){const w=def();if(!w.scope||P.ads<0.85)return;const cx=RW/2,cy=RH/2,r=100;
+  const modern=inst().id==='l129'&&spriteGun('l129');
   U.fillStyle='#050505';U.beginPath();U.rect(0,0,RW,RH);U.arc(cx,cy,r,0,Math.PI*2,true);U.fill('evenodd');
-  U.strokeStyle='#0a0a0a';U.lineWidth=6;U.beginPath();U.arc(cx,cy,r-2,0,Math.PI*2);U.stroke();
+  if(modern){
+    const choice=sightIndex('l129');
+    weaponArt.drawOptic(U,3+choice,cx,cy,[.89,.94,.98][choice]);
+  }else{
+  U.strokeStyle='#0a0a0a';U.lineWidth=6;U.beginPath();U.arc(cx,cy,r-2,0,Math.PI*2);U.stroke();}
   U.fillStyle='#0c0c0c';U.fillRect(cx-r,cy,r-6,1);U.fillRect(cx+6,cy,r-6,1);U.fillRect(cx,cy+6,1,r-6);U.fillRect(cx-1,cy+20,3,r-20);U.fillRect(cx-r,cy-1,r-40,3);U.fillRect(cx+40,cy-1,r-40,3);
   U.fillRect(cx,cy-4,1,4);}
 function drawCrosshair(){if(!activeMount()&&(P.ads>.9||P.reloadT||P.slash||P.throwT||P.swapT))return;const w=def();const g=Math.round(3+(lerp(w.spread,w.ads,P.ads)+P.bloom+(P.spdNow>1?0.012:0))*180);const cx=RW/2,cy=RH/2;
@@ -1748,7 +1770,8 @@ function drawMarkers(){
 function drawDmg(){for(const d of dmgInd){const a=-d.a-Math.PI/2;U.fillStyle=`rgba(200,20,10,${clamp(d.t,0,1)*0.85})`;
   for(let k=-6;k<=6;k++){const an=a+k*0.03;for(let r=34;r<38;r++)U.fillRect(Math.round(RW/2+Math.cos(an)*r),Math.round(RH/2-12+Math.sin(an)*r),1,1);}}}
 function overlay(title,lines,col='#c8231a'){U.fillStyle='rgba(8,6,4,0.62)';U.fillRect(0,0,RW,RH);bigText(title,RW/2,78,col,34);lines.forEach((l,i)=>smallText(l,RW/2,108+i*12,i===lines.length-1?'#fff':'#d8c8a4','center',9));}
-const CARD=(i)=>({x:16+(i%4)*114,y:40+Math.floor(i/4)*92,w:106,h:86});
+const CARD=(i)=>MS.act===4?
+  {x:i===6?358:16+(i%3)*114,y:i===6?80:35+Math.floor(i/3)*84,w:106,h:80}:({x:16+(i%4)*114,y:40+Math.floor(i/4)*92,w:106,h:86});
 const DEPLOY={x:RW/2-60,y:RH-34,w:120,h:20};
 function bar(x,y,v,label){smallText(label,x,y+5,'#9c8c70','left',6);U.fillStyle='#1a1410';U.fillRect(x+22,y,72,4);U.fillStyle='#c8a040';U.fillRect(x+22,y,72*clamp(v,0,1),4);}
 function drawLoadout(){
@@ -1758,6 +1781,14 @@ function drawLoadout(){
     if(sel){U.fillStyle='#e8c050';U.fillRect(c.x,c.y,c.w,1);U.fillRect(c.x,c.y+c.h-1,c.w,1);U.fillRect(c.x,c.y,1,c.h);U.fillRect(c.x+c.w-1,c.y,1,c.h);}
     U.drawImage(ICONS[id],c.x+5,c.y+4,96,30);smallText((i+1)+' '+w.name,c.x+c.w/2,c.y+43,sel?'#fff':'#e8d8b0','center',7);
     bar(c.x+5,c.y+50,(w.dmg*(w.pellets||1)+(w.rocket?200:0))/180,'DMG');bar(c.x+5,c.y+58,(1/w.rate)/12,'RATE');bar(c.x+5,c.y+66,1-w.ads*12,'ACC');bar(c.x+5,c.y+74,w.cap/30,'MAG');});
+  const kit=missionPrimaries()[loadSel];
+  if(weaponArt?.icons[kit]){
+    const c=CARD(6),slot=sightBase(kit)+sightIndex(kit);
+    U.fillStyle=inRect(c)?'#63472b':'#242b2b';U.fillRect(c.x,c.y,c.w,c.h);
+    weaponArt.drawOptic(U,slot,c.x+53,c.y+27,.095);
+    smallText(sights[slot],c.x+53,c.y+60,'#fff','center',8);
+    smallText('[O] CHANGE SIGHT',c.x+53,c.y+75,'#ffc161','center',7);
+  }
   smallText(GUNS[missionPrimaries()[loadSel]].desc,RW/2,RH-53,'#d8c8a4','center',8);
   smallText('[Q]  SIDEARM   <  '+sideLabel()+'  >',RW/2,RH-41,'#ffd296','center',7);
   const d=DEPLOY,hov=uiX>d.x&&uiX<d.x+d.w&&uiY>d.y&&uiY<d.y+d.h;U.fillStyle=hov?'#a82a18':'#7a1c10';U.fillRect(d.x,d.y,d.w,d.h);U.fillStyle='#e8c050';U.fillRect(d.x,d.y,d.w,1);bigText('DEPLOY',RW/2,d.y+16,'#fff',14);}
@@ -1883,6 +1914,7 @@ function cinTick(dt){const C=CIN;if(!C.on)return;const sh=C.shots[C.i];if(!sh){c
 function fastForward(){
   const checkpoint=CK;
   FF=true;
+  if(checkpoint.alarmCut)sasSwitch(MS.f.alarm);
   if(checkpoint.city)Object.assign(MS.f,{route:checkpoint.city.route,warned:checkpoint.city.warned});
   for(let i=0;i<checkpoint.idx;i++){
     const stage=MS.stages[i];
@@ -2534,7 +2566,7 @@ function stageTick(dt){const S=MS.stages;if(!S)return;
     CK.loadout={slots:P.slots.map(item=>({...item})),wi:P.wi,nades:P.nades};
     CK.stats={...stats};
     if(MS.id==='ski')CK.sentries=MS.f.sentries.map(u=>({dead:u.dead,hp:u.hp,alert:u.alert,x:u.x,z:u.z,ri:u.ri}));
-    if(MS.id==='dead-channel')CK.backup=MS.f.backup.on;
+    if(MS.id==='dead-channel'){CK.backup=MS.f.backup.on;CK.alarmCut=MS.f.alarm.on;}
     // Stage replay recreates the street, response group and brake guards in spawn order.
     if(MS.id==='glass-quarter'){
       CK.city={route:MS.f.route,warned:MS.f.warned,approachClear:MS.f.approachClear,units:units.map(u=>({
@@ -4587,7 +4619,9 @@ function sasSwitch(terminal){
   terminal.lamp.material=SAS_MAT.green;
 }
 function sasSquad(points){
-  return points.map(([x,z])=>spawnUnit('us','modernSas',x,z,{state:'hold'}));
+  return points.map(([x,z],i)=>spawnUnit('us','modernSas',x,z,{
+    state:'hold',wp:i<2?[{x:x+Math.sign(x)*.5,z:z-1.2}]:[]
+  }));
 }
 function sasHostiles(points,mobile=false){
   return points.map(([x,z],i)=>spawnUnit('de',i%3===2?'modernSmg':'modernRifle',x,z,{mobile}));
@@ -4718,6 +4752,27 @@ function sasRain(){
     mesh.geometry.attributes.position.needsUpdate=true;
   };
 }
+// Shared billboard materials, one tile per illustration. Size is the
+// length of the square cell, with the visible object grounded at its base.
+function sasProp(tile,x,z,size,solid=0){
+  if(!propSheet)return;
+  const y=getH(x,z),key=tile+':'+MS.id;
+  if(!propMaterials.has(key)){
+    const map=new THREE.Texture(propSheet);
+    map.colorSpace=THREE.SRGBColorSpace;
+    map.repeat.set(190/768,190/576);
+    map.offset.set(((tile%4)*192+1)/768,((2-Math.floor(tile/4))*192+1)/576);
+    map.magFilter=THREE.NearestFilter;
+    map.needsUpdate=true;
+    propMaterials.set(key,new THREE.SpriteMaterial({map,alphaTest:.5,transparent:false,
+      color:MS.id==='dead-channel'?0x899bb6:0xffffff}));
+  }
+  const s=new THREE.Sprite(propMaterials.get(key));
+  s.geometry.userData.keep=true;
+  s.scale.setScalar(size);s.center.set(.5,0);
+  s.position.set(x,y-.025,z);LG.add(s);
+  if(solid)cols.push({x0:x-solid,x1:x+solid,y0:y,y1:y+size*.72,z0:z-solid,z1:z+solid,mat:'metal',off:false,mesh:s});
+}
 function buildSasDock(){
   const F=MS.f;
   capStart();
@@ -4740,6 +4795,8 @@ function buildSasDock(){
   sasPlanter(-11.5,104,1.8);
   for(const dx of [-1.1,1.1])addBox(.14,3.6,.17,-9+dx,getH(-9,96),96,SAS_MAT.steel,{col:false});
   sasSign('PORT ACCESS',-9,getH(-9,96)+3.25,96.15,3.1,.7);
+  F.alarm=sasTerminal(-14,92);
+  sasSign('GATE ALARM',-14,getH(-14,92)+1.62,92,2.6,.47);
   F.control=sasTerminal(DOCK_CONTROL.x,DOCK_CONTROL.z);
   F.backup=sasTerminal(21,-46);
   sasSign('BACKUP / 07',21,getH(21,-46)+1.7,-46,2.9,.48);
@@ -4760,12 +4817,20 @@ function buildSasDock(){
   const hull=makeShip();hull.position.set(-65,WL-.42,-28);hull.rotation.y=.05;hull.scale.set(1.42,1.15,1.9);
   F.boat=sasLaunch();F.boat.visible=false;
   F.rain=sasRain();
+  for(const [x,z] of [[-5,105],[-3,102],[5,93],[6,94],[-15,78],[3,39]])sasProp(0,x,z,.84);
+  sasProp(8,6,102,2.2,.66);sasProp(9,4.3,102,1,.31);
+  sasProp(11,-16,92,2.4,.72);sasProp(10,-5,99,1.8,.55);
+  sasProp(8,6,62,2.4,.66);sasProp(9,-11,61,1,.31);
 }
 function openSasDock(){
   const F=MS.f;
   sasSwitch(F.control);
   F.gate.m.position.y=4.5;
   F.gate.c.off=true;
+  if(!F.alarm.on){
+    F.yard.push(...sasHostiles([[-6,17],[6,19],[0,8]],true));
+    if(!FF){sfx.radio();radio('VALE','Gate alarm! Three more coming down the center lane.');}
+  }else if(!FF)radio('VALE','No alarm. We have a clean entry.');
   F.gateLamp.material=SAS_MAT.green;
   F.gateSign.visible=false;
 }
@@ -4777,7 +4842,7 @@ function sasDockRecord(){
 }
 function spawnSasDock(){
   const F=MS.f;
-  sasSquad([[-3,112],[3,115],[-5,118]]);
+  sasSquad([[-2,107],[3,106],[-5,114]]);
   const sentries=sasHostiles([[4,59],[-9,63],[-35,45],[18,51]]);
   for(const u of sentries){
     Object.assign(u,{alert:false,ri:0,pause:0,route:[{x:u.x,z:u.z+5},{x:u.x,z:u.z-4}]});
@@ -4785,9 +4850,17 @@ function spawnSasDock(){
   F.yard=sasHostiles([[-8,23],[7,16],[-26,4],[20,-4],[5,-25],[29,-35],[-13,-28],[-25,-42]]);
   sasSupplies([[-6,88,'ammo'],[-23,53,'med'],[5,23,'ammo'],[-29,-12,'med'],[21,-40,'ammo'],[-34,-73,'med']]);
 }
-function tickSasDock(){
+function tickSasDock(dt){
   MS.f.rain(T);
   const f=MS.f;
+  if(SG.i===1&&!f.alarm.on){
+    f.cut=near(-14,92,2.1)?(f.cut||0)+dt:0;
+    SG.bar=f.cut?f.cut/1.6:null;SG.barT='BYPASS GATE ALARM';
+    if(f.cut>=1.6){
+      sasSwitch(f.alarm);SG.bar=null;sfx.pick();
+      radio('ROWAN','Alarm looped. Head for Port Control.');
+    }
+  }
   if(!f.backup.on&&near(21,-46,1.75)&&!CIN.on){
     sasSwitch(f.backup);sfx.pick();
     radio('VALE','Clean copy. Their patrol uses the east arcade.');
@@ -4812,10 +4885,12 @@ function sasDockOutro(){
 }
 const STG_SAS_DOCK=[
   sasBrief([{d:5,from:[-38,7,117],to:[-13,3.6,106],look:[-12,6,61],fov:71,mood:'tense',
-    who:'HARBOUR',sub:'Aster line, do you read? Two bells if you can hear me.'}]),
-  goTo('REACH PORT CONTROL',-20,56,5,{announce:true,radio:[['VALE','Follow the lights on the left side of the gate.']]}),
+    who:'HARBOUR',sub:'Seven, we lost your signal. Ring twice if you can hear us.'},
+    {d:3.6,from:[-16,3,101],to:[-15,2,97],look:[-14,1.5,92],fov:55,
+    who:'VALE',sub:'That amber panel calls their reserve. Get close and stay on it to cut the line.'}]),
+  goTo('REACH PORT CONTROL',-20,56,5,{announce:true,radio:[['VALE','Red container on the left. Bypass the alarm or go straight to Control.']]}),
   plantAt('OPEN THE FREIGHT GATE',DOCK_CONTROL.x,DOCK_CONTROL.z,2.6,3,{barText:'GATE CONTROL',done:()=>openSasDock()}),
-  killAll('CLEAR THE CONTAINER YARD',()=>MS.f.yard.filter(u=>!u.dead),{radio:[['ROWAN','The gate is open. Dispatch is beyond the second crane.']]}),
+  killAll('CLEAR THE CONTAINER YARD',()=>MS.f.yard.filter(u=>!u.dead),{radio:[['ROWAN','Dispatch is beyond the second crane.']]}),
   plantAt('RECOVER THE RECORDER',DOCK_RECORD.x,DOCK_RECORD.z,2.3,3.3,{barText:'COLLECTING RECORDER',radio:[['VALE','Optional backup in the back right corner. Amber panel.']],done:()=>sasDockRecord()}),
   goTo('REACH THE LOWER QUAY',DOCK_EXIT.x,DOCK_EXIT.z,5,{radio:[['VALE','The launch is coming in on the water side.']]}),
   holdZone('HOLD FOR THE LAUNCH',DOCK_EXIT.x,DOCK_EXIT.z,11,17,{barText:'LAUNCH APPROACHING',every:7,firstWave:3,
@@ -4921,6 +4996,9 @@ function buildSasCity(){
   addBox(7.4,.7,.55,-7,y,-49.4,SAS_MAT.cream);
   addBox(6.8,1.79,.12,-7,y+.71,-49.9,SAS_MAT.glass,{col:false});
   sasSign('ASTER TRAM',-7,y+3.43,-45.95,5.1,.65);
+  for(const [x,z] of [[-4,108],[-2,106],[5,104],[4,103],[-1,73],[3,60]])sasProp(0,x,z,.78);
+  sasProp(1,5.6,107,2.4,.59);sasProp(2,-8,101,1.3,.38);sasProp(3,-7,108,3.2);
+  sasProp(3,8,-40,3.2);sasProp(1,-6,53,2,.55);sasProp(2,8,36,1.3,.38);
   buildAsterLine();
   for(const [x,z] of [[-15,-36],[12,-32],[3,-45],[-3,-58]])sasBarrier(x,z,2.7);
 }
@@ -5029,7 +5107,7 @@ function tramBell(){
 }
 function spawnSasCity(){
   const F=MS.f;
-  F.team=sasSquad([[-2,122],[3,126],[-5,130]]);
+  F.team=sasSquad([[-2,115],[3,114],[-5,123]]);
   F.street=sasHostiles([[-3,85],[5,76],[-6,69],[6,64],[-4,49],[8,43]],true);
   F.street.forEach((u,i)=>Object.assign(u,{alert:false,ri:0,pause:0,
     route:[{x:u.x,z:u.z+(i%2?3:-3)},{x:u.x,z:u.z}]}));
@@ -5236,9 +5314,19 @@ function requestSasTransport(){
 function buildSasRidge(){
   const F=MS.f;
   for(const [x,z] of [[-13,108],[-21,92],[-25,70],[-22,54],[-16,42],[14,55],[17,91],[22,104],[-34,-9],[-33,-30],[-32,-58],[26,-63]]){
-    tree(x,z,true);tree(x+3.1,z-3,true);
+    for(const [dx,dz,height] of [[0,0,10],[3.1,-3,8],[-2,6,6]]){
+      if(!propSheet){tree(x+dx,z+dz,true);continue;}
+      sasProp(4,x+dx,z+dz,height);
+      addBox(.32,3.8,.32,x+dx,getH(x+dx,z+dz)-.15,z+dz,MAT.wood,{kind:'wood'});
+    }
+    sasProp(5,x+2,z+1,4);sasProp(7,x+4,z+3,2.4);
   }
   for(const [x,z] of [[-12,87],[8,63],[-11,38],[9,18],[-7,-8],[7,-30],[-9,-68],[9,-70],[-12,-100],[13,-97]])sasBarrier(x,z);
+  for(let j=0;j<28;j++){
+    const x=(j%2?1:-1)*(6+hash(5,j)*7),z=112-j*2.5;
+    sasProp(j%3?7:6,x,z,1.2+hash(j,9)*1.3);
+  }
+  sasProp(11,-11,45,2.2,.72);sasProp(10,-8,87,1.65,.47);
   sasBuilding(-18,-25,12,13,'RELAY A',SAS_MAT.facade);
   sasBuilding(20,-46,12,13,'RELAY B',SAS_MAT.cream);
   sasBuilding(-13,44,11,11,'SERVICE',SAS_MAT.bronze);
@@ -5266,7 +5354,7 @@ function buildSasRidge(){
 }
 function spawnSasRidge(){
   const F=MS.f;
-  sasSquad([[-4,120],[2,124],[7,120]]);
+  sasSquad([[-2,113],[3,112],[6,120]]);
   F.patrol=sasHostiles([[1,78],[-8,64],[13,51],[3,39],[-17,29],[9,13],[-12,1],[20,-9]]);
   sasHostiles([[-22,-33],[12,-25],[24,-58],[-23,-61],[-17,-81],[16,-95]]);
   sasSupplies([[5,100,'ammo'],[-12,39,'med'],[-14,-18,'ammo'],[22,-40,'med'],[-6,-78,'ammo'],[5,-94,'med']]);
@@ -5423,7 +5511,7 @@ const MISSIONS=[
    objectives(){return[];},markers(){return[];},star3:{text:'KILL 12 ENEMIES',test:()=>stats.kills>=12},winMsg:'THE WAR IN EUROPE IS WON',stages:STG_TORGAU},
   {...SAS_TEAM,id:'dead-channel',startsCampaign:true,short:'DEAD CHANNEL',name:'DEAD CHANNEL',loc:'KELD PORT · 2026 · 22:10',waterCenter:45,par:620,
    pal:['#253852','#3d576c','#d09b67'],mood:'tense',mkey:4,
-   brief:['Shadow Tide begins at a privately operated freight port.','A recorder in Dispatch can identify who shut down the coastal relay.','Get through the freight gate and bring the recorder to the launch.'],
+   brief:['Tram Seven has gone silent with civilians aboard.','Port Dispatch recorded its last call. Bring the tape to the quay.','Optional: cut the alarm behind the red container before opening Gate 03.'],
    objs:['OPEN THE FREIGHT GATE AND RECOVER THE RECORDER','REACH THE QUAY AND HOLD FOR THE LAUNCH'],
    atmos:{fog:0x34465c,near:19,far:185,hemi:[0xb6cfec,0x515865,2.18],sun:[0xb4cfff,.85],sunPos:[-38,33,54],zen:0x18283e,horizon:0x53637a,cL:0x65728b,cD:0x263744,cover:.87,night:true,water:true,gun:2.15,dith:.06},
    height:hgtSasDock,pads:[],paint:paintSasDock,craters:()=>{},build:buildSasDock,spawn:spawnSasDock,tick:tickSasDock,start:{x:0,z:112,yaw:0},
@@ -5473,7 +5561,9 @@ const titleScreen=document.getElementById('title-screen');
 const campaignButton=document.getElementById('campaign');
 const guideButton=document.getElementById('guide');
 const manual=document.getElementById('field-manual');
-campaignButton.onclick=()=>{initAudio();state='missions';};
+const shadowButton=document.getElementById('shadow');
+campaignButton.onclick=()=>{initAudio();campaignAct=0;state='missions';};
+shadowButton.onclick=()=>{initAudio();campaignAct=4;state='missions';};
 if(!MOBILE)guideButton.onclick=()=>{
   document.getElementById('sprite-list').textContent=customLine();
   manual.showModal();
@@ -5522,7 +5612,7 @@ wrap.addEventListener('mousedown',e=>{if(MOBILE)return;initAudio();{const r=wrap
     return;
   }
   if(state==='brief'){startFromBrief();return;}
-  if(state==='loadout'){if(Math.abs(uiY-(RH-43))<6){cycleSide();return;}missionPrimaries().forEach((id,i)=>{const c=CARD(i);if(uiX>c.x&&uiX<c.x+c.w&&uiY>c.y&&uiY<c.y+c.h){if(loadSel===i&&e.detail>1)deploy();loadSel=i;}});
+  if(state==='loadout'){if(MS.act===4&&inRect(CARD(6))){cycleSight();return;}if(Math.abs(uiY-(RH-43))<6){cycleSide();return;}missionPrimaries().forEach((id,i)=>{const c=CARD(i);if(uiX>c.x&&uiX<c.x+c.w&&uiY>c.y&&uiY<c.y+c.h){if(loadSel===i&&e.detail>1)deploy();loadSel=i;}});
     const d=DEPLOY;if(uiX>d.x&&uiX<d.x+d.w&&uiY>d.y&&uiY<d.y+d.h)deploy();return;}
   if(state==='pause'){state='play';lock();return;}
   if(state==='dead'||state==='win'){continueAfterResult();return;}
@@ -5742,10 +5832,16 @@ function installMobileMenu(menu,requestLandscape){
         const icon=make(button,'img');icon.src=ICONS[id].toDataURL();icon.alt='';
         make(button,'strong',GUNS[id].name);selections.push(button);
       });
+      const opticButton=MS.act===4?action(content,'',()=>{cycleSight();updateSelection();},'loadout-description'):null;
       const sideButton=action(content,'',()=>{cycleSide();updateSelection();},'loadout-description');
       const description=make(content,'p','','loadout-description');
       function updateSelection(){
         selections.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===loadSel)));
+        const kit=missionPrimaries()[loadSel];
+        if(opticButton){
+          opticButton.hidden=!weaponArt?.icons[kit];
+          opticButton.textContent='↻ Sight · '+sights[sightBase(kit)+sightIndex(kit)];
+        }
         sideButton.textContent='↻ '+sideLabel();description.textContent=GUNS[missionPrimaries()[loadSel]].desc;
       }
       updateSelection();
@@ -6021,15 +6117,25 @@ if(MOBILE){
 
 // ============================================================ MAIN LOOP
 const weaponArt=await weaponArtReady;
+const propSheet=await loadImage('art/shadow-props.webp').catch(()=>null);
+const propMaterials=new Map();
+if(weaponArt)Object.assign(ICONS,weaponArt.icons);
+for(const m of MISSIONS.filter(m=>m.act===4)){
+  const img=new Image();img.src=imageURL('previews/'+m.id+'.webp');
+  img.onload=()=>{m.thumb=(g,x,y,w,h)=>{
+    const height=img.width*h/w;
+    g.drawImage(img,0,(img.height-height)*.45,img.width,height,x,y,w,h);
+  };};
+}
 await tryLoadCustom();
-const [infantryAtlas,groundArt]=await Promise.all([
-  loadInfantry(ART,sprTex),
+const [infantryAtlas,modernAtlases,groundArt]=await Promise.all([
+  loadInfantry(ART,sprTex),loadModernInfantry(ART,sprTex),
   loadEnvironment(ART,BUILDING_MAT,SAS_MAT,textureAnisotropy)
 ]);
 if(groundArt.grit){grainTex.image=groundArt.grit;grainTex.needsUpdate=true;}
 resetGame('garand');
 const MENU=new Set(['title','missions','brief','loadout']);
-campaignButton.disabled=false;
+campaignButton.disabled=shadowButton.disabled=false;
 mobileTick();
 let last=performance.now();
 function render(){renderer.setRenderTarget(worldRT);renderer.render(scene,cam);

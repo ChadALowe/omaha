@@ -32,12 +32,17 @@ function cutout(sheet, x, y, width, height, keep) {
  return layer.canvas;
 }
 
-export async function loadWeaponArt() {
+export async function loadWeaponArt(campaign=false) {
+ const modernReady=campaign?Promise.all(['primaries','support','optics'].map(
+  key=>sheet('art/modern-'+key+'.webp'))).catch(error=>{
+   console.warn('Modern sheets unavailable',error);return null;
+  }):null;
  const [equipment, shoulderArt, handArt, supplySheet, flashArt, atlas] = await Promise.all([
   sheet('art/weapons.webp'), sheet('art/shoulder.webp'), sheet('art/long-arms.webp'),
   sheet('art/supplies.webp'), sheet('art/flash.webp'), sheet('art/arsenal.webp')
  ]);
 
+ const modernSheets=await modernReady;
  const sightParts = {
   rifle: cutout(shoulderArt, 0, 764, 1086, 684),
   ring: cutout(equipment, 318, 376, 62, 76, (x,y) => {
@@ -289,6 +294,85 @@ export async function loadWeaponArt() {
   c.restore();
  }
 
+ // Each pose has its own registration. Source coordinates are in the
+ // full ImageGen sheets, not in the cropped cell (reserve/MODERN.md).
+ const modern={}, optics=[], icons={};
+ if(modernSheets){
+  const [primary,support,rims]=modernSheets;
+  for(const [id,img,x0,x1,mx,my,col,post,tip,join,kind,mag] of [
+   ['l119',primary,0,507,30,103,0,262,655,694,0,[186,295,52,178]],
+   ['mp5sd',primary,507,993,521,130,1,764,654,696,6,[684,301,57,179]],
+   ['l129',primary,993,1536,1007,116,2,1277,680,752,3,[1187,319,62,125]],
+   ['bullpup',support,0,512,50,96,0,259,634,673,0],
+   ['shotgun',support,512,1024,565,124,1,767,613,0,6],
+   ['lmg',support,1024,1536,1082,110,2,1284,616,672,6]
+  ]){
+   const hip=cutout(img,x0,0,x1-x0,504);
+   const ads=cutout(img,col*512,512,512,512,(_,y)=>y>=join);
+   const gun=modern[id]={hip,ads,mx:mx-x0,my,post:post-col*512,tip:tip-512,kind};
+   if(mag){
+    const [x,y,w,h]=mag;
+    gun.mag=cutout(img,x,y,w,h);
+    gun.empty=cutout(img,x0,0,x1-x0,504,(u,v)=>u<x||u>=x+w||v<y||v>=y+h);
+    gun.magX=x-x0;gun.magY=y;
+   }
+   const icon=canvas(128,40);
+   icon.drawImage(hip,0,0,hip.width,504,39,-2,50,50);
+   icons[id]=icon.canvas;
+  }
+  // Pin the transparent aperture, not the outer housing, to the camera.
+  const centers=[[205,192],[625,213],[1048,210],[216,636],[631,633],[1044,644],
+                 [201,1027],[616,1005],[1040,1030]];
+  centers.forEach(([cx,cy],i)=>{
+   const x=(i%3)*418,y=Math.floor(i/3)*418;
+   optics.push({img:cutout(rims,x,y,418,418),x:cx-x,y:cy-y});
+  });
+ }
+ function drawOptic(c,i,x,y,scale){
+  const o=optics[i];
+  c.drawImage(o.img,x-o.x*scale,y-o.y*scale,418*scale,418*scale);
+ }
+ function modernView(c,x,y,lift,t,frame){
+  const {height:H,id,shotAge,kick,bob,speed,lower,lean,optic=0}=frame;
+  const g=modern[id],pump=id==='shotgun',quiet=id==='mp5sd';
+  const cycle=pump?smooth(.12,.31,shotAge)-smooth(.32,.51,shotAge):0;
+  const recoil=kick*kick*(quiet?.52:pump?1.25:1);
+  const sway=(sin(bob)*min(speed,5)*.003-lean*.007)*(1-lift);
+  const bounce=abs(cos(bob))*min(speed,5)*.002*(1-lift);
+  const reload=smooth(0,.25,t)-smooth(.74,1,t);
+  c.save();
+  if(lift>.57&&!t){
+   // The marksman optic takes over at full zoom in drawScope.
+   if(g.kind===3&&frame.aim>=.85){c.restore();return;}
+   c.translate(x,y+H*(.31*(1-lift)+lower*.68+cycle*.055-.024*recoil));
+   const scale=H*(pump?.00133:.00158);
+   c.scale(scale,scale);
+   c.drawImage(g.ads,-g.post,-g.tip);
+   const i=g.kind+optic;
+   const k=[.30,.33,.31,.39,.41,.43,.30,.32,.32][i];
+   const off=pump?9:0;
+   drawOptic(c,i,0,off,k);
+   if(g.kind===0)c.drawImage(redDot,-4,-4,8,8);
+   if(g.kind===6&&optic!==2&&!pump)c.drawImage(post,-5,0,10,36);
+   if(!quiet)muzzleLight(c,0,-8,pump?83:48,frame);
+  }else{
+   c.translate(x+H*(.078+sway-.102*lift-.19*reload+.035*cycle),
+               y+H*(.075+bounce+.16*lift+lower*.7-.114*reload-.019*recoil+.05*cycle));
+   c.rotate(.17+.18*lift+.24*reload-.04*recoil);
+   c.scale(H*.00153,H*.00153);
+   c.translate(-g.mx,-g.my);
+   if(t&&g.mag){
+    const drop=smooth(.18,.35,t)-smooth(.48,.62,t);
+    c.drawImage(g.empty,0,0);
+    c.drawImage(g.mag,g.magX-drop*20,g.magY+drop*330);
+   }else c.drawImage(g.hip,0,0);
+   if(!quiet&&!t)muzzleLight(c,g.mx,g.my,pump?85:58,frame);
+  }
+  c.restore();
+ }
+ const post=modernSheets&&cutout(modernSheets[0],759,654,11,39);
+ const redDot=modernSheets&&cutout(modernSheets[1],762,608,11,11);
+
  // Timers supplied by the active game are in seconds for shotAge and normalized
  // 0..1 for reload, lowering, knife swing and aim. No game state is mutated here.
  function draw(c, frame) {
@@ -305,10 +389,11 @@ export async function loadWeaponArt() {
    return;
   }
   const lift=smooth(0,1,aim);
-  if (arsenal[frame.id]) longArm(c,x,y,lift,reload,frame);
+  if(modern[frame.id])modernView(c,x,y,lift,reload,frame);
+  else if (arsenal[frame.id]) longArm(c,x,y,lift,reload,frame);
   else if (lift>.56) sightPicture(c,x,y,lift,frame);
   else hipView(c,x,y,lift,reload,.7*lower,frame);
   looseBrass(c,x,y,lift,frame);
  }
- return {draw};
+ return {draw,icons,drawOptic};
 }

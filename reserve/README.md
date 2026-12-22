@@ -1,6 +1,6 @@
 # Omaha art reserve
 
-This folder is source material for future game work. **Nothing here is loaded by the game.** Run `python -m http.server 8045 --bind 127.0.0.1` from the repository root and open [the art browser](http://127.0.0.1:8045/reserve/). Search by name, select a sheet and inspect the frames in the dropdown. The inspector displays actual PNG pixels and their source rectangles.
+This folder is source material for future game work. Shadow Tide uses optimized copies of the weapons, optics, units, scenery and mission cards in `art/` and `previews/`. The game never loads the reserve originals directly. Run `python -m http.server 8045 --bind 127.0.0.1` from the repository root and open [the art browser](http://127.0.0.1:8045/reserve/). Search by name, select a sheet and inspect the frames in the dropdown. The inspector displays actual PNG pixels and their source rectangles.
 
 There are 36 new sheets with 443 named regions, plus 15 earlier PNG originals with 67 regions. See [campaign assignments and missing artwork](CAMPAIGN.md) for the 18 campaign missions and The Belfry. The numbers include variants, reference art and animation poses. They are not counts of distinct in-game objects.
 

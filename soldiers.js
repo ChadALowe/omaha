@@ -105,3 +105,45 @@ export function poseInfantry(u, viewer, time) {
   sprite.position.set(u.x + offset * Math.cos(angle - relative), u.y + lift,
     u.z - offset * Math.sin(angle - relative));
 }
+
+// Modern artwork supplies a rear-facing team and front-facing contractors.
+// Keep the opposite views from the original strips for flanking encounters.
+export async function loadModernInfantry(art,textures){
+ const source=await loadImage('art/units-modern.webp').catch(()=>null);
+ const atlases=new Set();
+ if(!source)return atlases;
+ for(const [team,name] of ['ally_sas','contractor'].entries()){
+  if(art[name].custom)continue;
+  const atlas=document.createElement('canvas');
+  atlas.width=8*CELL;atlas.height=2*CELL;
+  const ctx=atlas.getContext('2d'), base=art[name].img;
+  for(let i=0;i<8;i++){
+   const row=2*team+(i>>2);
+   const sx=Math.round(i%4*313.5),sy=Math.round(row*313.5);
+   // Anchor boots and fallen bodies to the same ground plane.
+   const foot=[[306,303,305,308,309,308,278,288],[306,305,293,310,310,308,296,284]][team][i];
+   ctx.drawImage(source,sx,sy,313,foot,i*CELL, CELL-foot*.6,CELL,foot*.6);
+   ctx.drawImage(base,i*64,0,64,64,i*CELL,CELL,CELL,CELL);
+  }
+  textures[name].image=atlas;
+  textures[name].needsUpdate=true;
+  atlases.add(atlas);
+ }
+ return atlases;
+}
+
+export function poseModern(u,viewer){
+ const s=u.spr,mat=s.material,map=mat.map;
+ const goal=u.target||u.wp[0];
+ const angle=goal?Math.atan2(goal.x-u.x,goal.z-u.z):u.faceA;
+ const rel=angle-Math.atan2(viewer.x-u.x,viewer.z-u.z);
+ const reverse=!u.dead&&(u.team==='de'?Math.cos(rel)<-.5:Math.cos(rel)>.5);
+ const moving=u.moving||u.state==='move';
+ const pose=reverse?u.frame:u.dead?(u.deathT<.22?6:7):u.loading>0?5:u.duck>.45?6:
+   u.fireFlash>0?4:moving?1+(Math.floor(u.anim)&1):u.frame===3?3:0;
+ const flip=!reverse&&!u.dead&&Math.sin(rel)<0?-1:1;
+ map.repeat.set(flip/8,.5);map.offset.set((pose+(flip<0?1:0))/8,reverse?0:.5);
+ mat.rotation=u.dead&&pose===6?u.fallSide*u.deathT*2:0;
+ s.scale.set(2,2,1);
+ s.position.set(u.x,u.y-(reverse?.8*u.duck:0),u.z);
+}

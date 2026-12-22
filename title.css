@@ -95,3 +95,12 @@
   #title-screen button {padding: .6em .85em}
   #title-screen .campaigns {font-size: .88em}
 }
+#title-screen nav {flex-wrap:wrap;gap:.55em}
+#title-screen #shadow {background:#183338;border:1px solid #8cd6cc;color:#b3fff2;flex:1;white-space:nowrap}
+#title-screen #shadow:hover {background:#235056}
+#title-screen #campaign {min-width:0;flex:1;gap:8px}
+#title-screen #guide {padding:.3em 0;min-height:34px;flex-basis:100%}
+@media(max-height:520px){
+ #title-screen nav{margin:.5em 0}
+ #title-screen #shadow,#title-screen #campaign{padding:.45em .65em;font-size:.92em}
+}

@@ -58,7 +58,12 @@ DEPLOY = """
   g.selectMission(index);
   check(g.state === 'brief' && g.MS.id === id, 'mission selection');
   if (scoped) g.setSel(5);
-  if (kit) g.setSel(kit.slot);
+  if (kit) {
+    g.onKey('Enter');
+    g.setSel(kit.slot);
+    for(let i=0;i<(kit.optic||0);i++)g.onKey('KeyO');
+    g.drawUI();
+  }
   g.deploy();
   p.invul = true;
   tick(24);
@@ -71,13 +76,13 @@ DEPLOY = """
   const [rifle, pistol] = p.slots;
   check(rifle.id === primary && p.wi === 0 && pistol.id === secondary, 'loadout');
   check(!!p.heli?.mount === mounted, 'mounted gun state');
-  check(g.views[primary].g.visible === (!mounted && !kit && primary !== 'garand'), '3D weapon visibility');
+  check(g.views[primary].g.visible === (!mounted && !kit && !modern && primary !== 'garand'), '3D weapon visibility');
   for (const u of g.units) {
     const map = u.spr.material.map;
     check(map.image.width > 0 && map.image.height > 0, 'missing sprite for ' + u.art);
     check([...u.spr.position.toArray(),...map.offset.toArray(),u.spr.material.rotation]
       .every(Number.isFinite), 'invalid sprite pose for ' + u.art);
-    if (u.art === 'ally' || u.art === 'german') {
+    if (['ally','german','ally_sas','contractor'].includes(u.art)) {
       check(map.image.width > 512 && map.image.height > 64, 'missing animation atlas for ' + u.art);
     }
   }
@@ -140,6 +145,20 @@ DEPLOY = """
     tick(20);
     check(!p.reloadT && p.wi === 1 && rifle.mag + rifle.res === ammo, 'cancelled reload');
   }
+  if (id==='dead-channel' && (!kit || kit.slot===1)) {
+    const bypass=!!kit;
+    if(bypass){
+      Object.assign(p,{x:-14,z:93.5});tick(54);
+      check(g.MS.f.alarm.on,'alarm bypass');
+    }
+    Object.assign(p,{x:-20,z:57});tick(4);
+    Object.assign(p,{x:-18,z:50.4});tick(100);
+    const expected=bypass?8:11;
+    check(g.SG.i===3 && g.MS.f.yard.length===expected,'gate response');
+    g.CK.use=true;g.deploy();
+    check(g.MS.f.alarm.on===bypass && g.MS.f.yard.length===expected,'alarm checkpoint');
+    check(p.slots[0].id===primary,'checkpoint weapon');
+  }
   return [id, primary, secondary, g.units.length];
 }
 """
@@ -161,6 +180,11 @@ def exercise(browser, url):
     for slot, weapon in [(2, "thompson"), (6, "trench"), (4, "bar")]:
         print("Kit", *page.evaluate(DEPLOY, {
             "index": ids.index("bocage"), "kit": {"slot": slot, "id": weapon},
+        }), flush=True)
+    for slot, weapon in enumerate(['l119','mp5sd','l129','bullpup','shotgun','lmg']):
+        print('Modern', *page.evaluate(DEPLOY, {
+            'index': ids.index('dead-channel'),
+            'kit': {'slot': slot, 'id': weapon, 'optic': 1 + slot % 2},
         }), flush=True)
     assert not errors, errors
 

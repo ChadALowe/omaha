@@ -52,7 +52,7 @@ hip and aimed PNGs. This replaces the standard animation for that view.
 
 Weapon IDs include `garand`, `carbine`, `thompson`, `m3`, `bar`, `springfield`, `trench`,
 `bazooka`, `colt`, `coltsd`, `hipower`, `kar98k`, `mp40`, `stg44`, `mg42`, `m60`, `l119`,
-`l129`, `mp5sd`, `p226`, `p226sd` and `compact`.
+`l129`, `mp5sd`, `bullpup`, `shotgun`, `lmg`, `p226`, `p226sd` and `compact`.
 
 Use crisp transparent edges for the pixel art. Reload after exporting.
 On desktop, the field manual lists the loaded PNGs.
