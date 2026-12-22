@@ -13,29 +13,37 @@ let current,bitmap;
 function show(){
  const name=select.value,box=current.frames[name]?.rect||[0,0,current.width,current.height];
  const c=$('canvas');c.width=box[2];c.height=box[3];
- c.getContext('2d').drawImage(bitmap,...box,0,0,c.width,c.height);
+ const ctx=c.getContext('2d');
+ ctx.drawImage(bitmap,...box,0,0,c.width,c.height);
+ const excluded=current.frames[name]?.exclude;
+ if(excluded)ctx.clearRect(excluded[0]-box[0],excluded[1]-box[1],excluded[2],excluded[3]);
  $('code').textContent=(name?$('#title').textContent+'/'+name:current.path)+'  ·  x, y, w, h = '+box.join(', ');
 }
 select.onchange=show;
 $('#close').onclick=()=>modal.close();
-async function openSheet(key,sheet,image){
- current=sheet;bitmap=image;
+let request=0;
+async function openSheet(key,sheet){
+ const token=++request,full=new Image();
+ full.src=sheet.path;
+ await full.decode();
+ if(token!==request)return;
+ current=sheet;bitmap=full;
  $('#source').href=sheet.path;$('#title').textContent=key;
  select.replaceChildren(new Option('Whole sheet',''));
  for(const frame of Object.keys(sheet.frames))select.add(new Option(frame,frame));
  const match=Object.keys(sheet.frames).find(f=>f.includes(search.value.toLowerCase()));
  if(match&&search.value&&!key.includes(search.value.toLowerCase()))select.value=match;
- await image.decode();show();modal.showModal();
+ show();modal.showModal();
 }
 fetch('manifest.json').then(r=>r.json()).then(({sheets})=>{
  const cards=[];
  for(const [key,sheet] of Object.entries(sheets)){
   const fig=document.createElement('figure'),button=document.createElement('button'),image=new Image(),info=document.createElement('figcaption');
-  image.loading='lazy';image.src=sheet.path;image.alt=key;
+  image.loading='lazy';image.src=sheet.preview||sheet.path;image.alt=key;
   const names=Object.keys(sheet.frames);
   info.innerHTML='<b>'+key+'</b><span>'+names.length+' frames</span>';
   button.append(image,info);fig.append(button);$('main').append(fig);
-  button.onclick=()=>openSheet(key,sheet,image);
+  button.onclick=()=>openSheet(key,sheet);
   cards.push({fig,key,names});
  }
  search.oninput=()=>{

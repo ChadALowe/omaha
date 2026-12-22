@@ -18,7 +18,7 @@ for(const folder of ['sheets','originals']){
   const hash=createHash('sha256').update(bytes).digest('hex');
   const alpha=execFileSync('convert',[path,'-alpha','extract','-depth','8','gray:-'],{maxBuffer:16000000});
   if(alpha.length!==width*height)throw Error(path);
-  const cutout=alpha.includes(0);
+  const cutout=alpha.some(value=>value<10);
   function projection(axis,a,b){
    const vertical=axis==='x',data=new Uint32Array(vertical?width:height);
    for(let y=vertical?a:0;y<(vertical?b:height);y++)
@@ -48,13 +48,22 @@ for(const folder of ['sheets','originals']){
     const rect=opts[name]||[xs[i],ys[j],xs[i+1]-xs[i],ys[j+1]-ys[j]];
     const [x,y,w,h]=rect;
     if(w<1||h<1||x<0||y<0||x+w>width||y+h>height)throw Error(id+'/'+name);
+    const exclude=opts.exclude?.[name];
+    if(exclude){
+     const [a,b,c,d]=exclude;
+     if(a<x||b<y||c<1||d<1||a+c>x+w||b+d>y+h)throw Error('Invalid exclusion for '+name);
+    }
     let left=x+w,right=-1,top=y+h,bottom=-1;
     for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++){
+     if(exclude){
+      const [a,b,c,d]=exclude;
+      if(u>=a&&v>=b&&u<a+c&&v<b+d)continue;
+     }
      if(alpha[v*width+u]<90)continue;
      left=Math.min(u,left);top=Math.min(v,top);right=Math.max(right,u);bottom=Math.max(bottom,v);
     }
     if(right<0)throw Error('Empty '+id+'/'+name);
-    frames[name]={rect,ink:[left,top,right-left+1,bottom-top+1]};
+    frames[name]={rect,exclude,ink:[left,top,right-left+1,bottom-top+1]};
    }
   }
   sheets[id]={path,width,height,cutout,sha256:hash,frames};
