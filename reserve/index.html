@@ -1,0 +1,51 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Omaha ’44 · Art reserve</title>
+<style>
+*{box-sizing:border-box}body{background:#131716;color:#ede5d3;font:15px system-ui;margin:auto;max-width:1270px;padding:22px}h1,b,code,small{font-family:monospace}h1{margin:0;color:#ffd080;font-size:clamp(23px,5vw,36px);letter-spacing:-.04em}small{color:#ffe2aa;letter-spacing:.12em}header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;border-bottom:1px solid #47443c;padding-bottom:20px}input,select,button{appearance:none;border:1px solid #7d7966;border-radius:3px;padding:12px;color:inherit;background:#232825;font:inherit;max-width:100%}input{width:min(380px,100%)}a{color:#ffd080}button,a{cursor:pointer}button:hover,button:focus{border-color:#ffbf65}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px}figure{margin:0;min-width:0}figure button{padding:0;width:100%;display:block;text-align:left}figure img{display:block;object-fit:contain;width:100%;height:clamp(200px,27vw,320px)}figcaption{padding:12px}figcaption b{color:#ffc161;font-size:15px}span{float:right;color:#c7c1b3}dialog{width:min(970px,97vw);background:#141916;color:inherit;border:1px solid #726c5e;padding:16px}dialog::backdrop{background:#000c}nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}nav button{margin-left:auto}#view{display:block;max-width:100%;max-height:62vh;margin:auto}canvas,img{background:repeating-conic-gradient(#303531 0 25%,#383e39 0 50%) 0/22px 22px}code{display:block;overflow-wrap:anywhere;color:#ffe3aa;margin:14px 0}p{color:#c5c4b7}select{min-width:130px}
+</style>
+<header><div><small>OMAHA ’44</small><h1>Art reserve</h1></div><input type="search" aria-label="Filter sheets and sprites" placeholder="Search by sheet or sprite"></header>
+<p id="status">Loading manifest…</p><main></main>
+<dialog><nav><b id="title"></b><select aria-label="Sprite frame"></select><a id="source">Original PNG</a><button id="close">Close</button></nav><canvas id="view"></canvas><code></code></dialog>
+<script>
+const $=selector=>document.querySelector(selector),modal=$('dialog'),search=$('input'),select=$('select');
+let current,bitmap;
+function show(){
+ const name=select.value,box=current.frames[name]?.rect||[0,0,current.width,current.height];
+ const c=$('canvas');c.width=box[2];c.height=box[3];
+ c.getContext('2d').drawImage(bitmap,...box,0,0,c.width,c.height);
+ $('code').textContent=(name?$('#title').textContent+'/'+name:current.path)+'  ·  x, y, w, h = '+box.join(', ');
+}
+select.onchange=show;
+$('#close').onclick=()=>modal.close();
+async function openSheet(key,sheet,image){
+ current=sheet;bitmap=image;
+ $('#source').href=sheet.path;$('#title').textContent=key;
+ select.replaceChildren(new Option('Whole sheet',''));
+ for(const frame of Object.keys(sheet.frames))select.add(new Option(frame,frame));
+ const match=Object.keys(sheet.frames).find(f=>f.includes(search.value.toLowerCase()));
+ if(match&&search.value&&!key.includes(search.value.toLowerCase()))select.value=match;
+ await image.decode();show();modal.showModal();
+}
+fetch('manifest.json').then(r=>r.json()).then(({sheets})=>{
+ const cards=[];
+ for(const [key,sheet] of Object.entries(sheets)){
+  const fig=document.createElement('figure'),button=document.createElement('button'),image=new Image(),info=document.createElement('figcaption');
+  image.loading='lazy';image.src=sheet.path;image.alt=key;
+  const names=Object.keys(sheet.frames);
+  info.innerHTML='<b>'+key+'</b><span>'+names.length+' frames</span>';
+  button.append(image,info);fig.append(button);$('main').append(fig);
+  button.onclick=()=>openSheet(key,sheet,image);
+  cards.push({fig,key,names});
+ }
+ search.oninput=()=>{
+  let count=0,n=0;
+  for(const {fig,key,names} of cards){
+   fig.hidden=!([key,...names].join(' ').includes(search.value.trim().toLowerCase()));
+   if(!fig.hidden){n++;count+=names.length}
+  }
+  $('#status').textContent=n+' sheets · '+count+' frames on these sheets. Select an image to inspect individual crops.';
+ };
+ search.oninput();
+}).catch(()=>$('#status').textContent='Serve the repo over HTTP and visit /reserve/ to load manifest.json.');
+</script></html>

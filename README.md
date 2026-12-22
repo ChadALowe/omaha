@@ -63,3 +63,9 @@ using touch emulation.
 
 Three.js and BufferGeometryUtils are distributed under the
 [MIT license](vendor/THREE-LICENSE.txt).
+
+## Reserve artwork
+
+See the [source art catalog and implementation guide](reserve/README.md) for
+full-resolution ImageGen PNGs, the searchable local viewer, named sprite
+rectangles and extraction commands. This library stays out of the game ZIP.
