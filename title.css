@@ -1,0 +1,97 @@
+/* The campaign title and bonus operation share the Belfry skyline. */
+#title-screen, #field-manual {
+  --gold: #ffc261;
+  background: #090c0e;
+  color: #faedcf;
+  font: 700 clamp(13px, 1.25vw, 17px)/1.4 "Courier New", monospace;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+#title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  overflow: auto;
+  background:
+    linear-gradient(90deg, #090c0efa, #090c0ec7 30%, #090c0e18 65%),
+    linear-gradient(0deg, #090c0ee8, transparent 35%),
+    #090c0e url("previews/belfry.jpg") 60% 45% / cover no-repeat;
+}
+#title-screen:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+#title-screen .orders {
+  width: min(42vw, 36rem);
+  margin: auto 7vw;
+  padding: max(24px, env(safe-area-inset-top)) 0 max(24px, env(safe-area-inset-bottom));
+}
+#title-screen .station, #title-screen .campaigns {
+  color: var(--gold);
+  letter-spacing: .14em;
+}
+#title-screen .station {font-size: .82em}
+#title-screen h1 {margin: 1.1rem 0 .35rem}
+#title-screen img {display: block; width: 100%}
+#title-screen nav {display: flex; gap: .6em; margin: 2em 0}
+#title-screen button, #title-screen a, #field-manual button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  border: 0;
+  padding: .8em 1.25em;
+  background: #090c0e87;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#title-screen #campaign, #field-manual button {background: var(--gold); color: #1b150f}
+#title-screen #campaign {min-width: 48%}
+#title-screen #campaign:disabled {opacity: .65; cursor: wait}
+#title-screen a {
+  position: relative;
+  width: fit-content;
+  padding: .35em 0;
+  background: none;
+  gap: 1.2em;
+  font-size: 1.35em;
+}
+#title-screen a small {display: block; color: var(--gold); font-size: .62em}
+#title-screen strong {font-size: 1.55em; line-height: 1}
+#title-screen a strong {color: var(--gold)}
+#title-screen a:hover, #title-screen button:hover {color: var(--gold)}
+#title-screen #campaign:hover, #field-manual button:hover {background: #ffda9e}
+#title-screen :focus-visible, #field-manual button:focus-visible {outline: 2px solid #ffda9e; outline-offset: 5px}
+#field-manual {border: 1px solid #826e48; padding: 2em; max-width: min(35em, 74vw); max-height: 75vh}
+#field-manual::backdrop {background: #060709be}
+#field-manual h2 {margin: 0; color: var(--gold)}
+#field-manual dl {display: grid; grid-template-columns: auto 1fr; gap: .6em 2em}
+#field-manual dt {color: var(--gold)}
+#field-manual dd {margin: 0; font: 1em/1.4 system-ui, sans-serif; letter-spacing: initial; text-transform: none}
+#field-manual p {font-size: .8em; color: #c9bca3; text-transform: none; letter-spacing: initial}
+@media (max-aspect-ratio: 1/1) {
+  #title-screen {
+    background:
+      linear-gradient(0deg, #090c0e 1%, #090c0ec7 43%, transparent 75%),
+      #090c0e url("previews/belfry.jpg") 64% top / auto 76% no-repeat;
+  }
+  #title-screen .orders {width: min(86vw, 32em); margin: auto 7vw 5vh}
+  #title-screen nav {margin: 1.45em 0}
+  #title-screen #campaign {flex: 1}
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #title-screen .orders {width: min(47vw, 70vh); min-width: 17rem; margin-left: max(5vw, env(safe-area-inset-left)); padding: 1em 0}
+  #title-screen h1 {margin: .6rem 0 .2rem}
+  #title-screen nav {margin: 1em 0}
+  #title-screen button {padding: .6em .85em}
+  #title-screen .campaigns {font-size: .88em}
+}
+@media (max-width: 670px) {
+  #title-screen button {padding: .6em .85em}
+  #title-screen .campaigns {font-size: .88em}
+}

@@ -1,9 +1,11 @@
 # Custom sprites (Aseprite)
 
-Every graphic in the game is generated in code. If you put a PNG with a matching name in this
-folder, the game uses yours instead. Missing files are fine: the built-in art is used for those.
+The campaign uses generated art from `art/`, Aseprite strips, and 3D models.
+A matching custom PNG in this folder overrides the campaign default. The loader
+recognizes the original bundled strips and textures so you can replace them
+without changing the game code. The Belfry uses its own sheets from `art/`.
 
-**Get the templates:** run `play.bat`, then press **T** on the title or loadout screen. The browser
+To get the templates, run `play.bat`, then press **T** on the title or loadout screen. The browser
 downloads every built-in graphic as a PNG (allow multiple downloads if asked). Open them in Aseprite,
 paint over them, and export to this folder with the same name (File > Export Sprite Sheet, layout
 **Horizontal strip**, no padding, or just File > Save As .png for single images).
@@ -11,7 +13,7 @@ paint over them, and export to this folder with the same name (File > Export Spr
 You can paint at a bigger size (2x, 3x...) as long as the layout and proportions stay the same.
 
 The default view applies a muted colour grade and fine dithering to the 3D scene. Press **V** to
-switch to the classic 48-colour palette. Its hex values are listed under `PALETTE` in `index.html`.
+switch to the classic palette and HUD. Its hex values are listed under `PALETTE` in `index.html`.
 
 ## Characters and effects
 
@@ -39,21 +41,21 @@ switch to the classic 48-colour palette. Its hex values are listed under `PALETT
 
 ## Guns (optional 2D replacements)
 
-The guns are low-poly 3D models, rendered at low resolution so they look pixelated. You can replace
-any of them with a hand-drawn Doom-style sprite instead:
+The Garand and both M1911 variants use animated image layers. The remaining
+guns use their own 3D models. To replace a first-person view, provide both the
+hip and aimed PNGs. This replaces the standard animation for that view.
 
 | File | Size | Notes |
 |---|---|---|
 | `gun_<id>.png` | 480x270, transparent | Full-screen hip view. If present, the 3D model for that gun is hidden. |
 | `gun_<id>_ads.png` | 480x270, transparent | Aim-down-sights view. Put the sight on the screen centre (240,135). |
 
-Gun ids: `garand`, `carbine`, `thompson`, `m3`, `bar`, `springfield`, `trench`, `bazooka`, `colt`,
-`kar98k`, `mp40`, `stg44`, `mg42`. Templates for these are renders of the 3D models, so you
-can trace over them.
+Weapon IDs include `garand`, `carbine`, `thompson`, `m3`, `bar`, `springfield`, `trench`,
+`bazooka`, `colt`, `coltsd`, `hipower`, `kar98k`, `mp40`, `stg44`, `mg42`, `m60`, `l119`,
+`l129`, `mp5sd`, `p226`, `p226sd` and `compact`.
 
-Transparency: pixels are either fully see-through or solid (alpha cut at 50%), so don't use soft edges.
-
-Reload the page after exporting. The title screen lists which custom sprites it found.
+Use crisp transparent edges for the pixel art. Reload after exporting.
+On desktop, the field manual lists the loaded PNGs.
 
 ## Hand-drawn in Aseprite (included)
 
