@@ -54,6 +54,7 @@ fetch('manifest.json').then(r=>r.json()).then(({sheets})=>{
   }
   $('#status').textContent=n+' sheets · '+count+' frames on these sheets. Select an image to inspect individual crops.';
  };
+ search.value=new URLSearchParams(location.search).get('q')||'';
  search.oninput();
 }).catch(()=>$('#status').textContent='Serve the repo over HTTP and visit /reserve/ to load manifest.json.');
 </script></html>

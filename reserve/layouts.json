@@ -46,5 +46,8 @@
   "props-battle":[4,"pillbox observation trench wire wall sandbags planks rubble life-ring rope ramp wreck light radar generator chute",{"rope":[314,627,316,206],"ramp":[604,627,337,289],"exclude":{"ramp":[604,627,26,206]},"observation":[324,0,303,328]}],
   "decals":[4,"plaster dent spall glass crack peeling brick scorch stain rust moss damp footprints oil tracks splinters"],
   "units-civilians":[4,"nurse-front nurse-walk nurse-kneel nurse-rear refugee-front refugee-walk refugee-kneel refugee-rear paramedic-front paramedic-walk paramedic-kneel paramedic-rear worker-front worker-walk worker-kneel worker-rear"],
-  "props-story":[4,"map typewriter case satchel clock fuse-box letter lamp intercom reader laptop radio door safe valve console"]
+  "props-story":[4,"map typewriter case satchel clock fuse-box letter lamp intercom reader laptop radio door safe valve console"],
+  "modern-primaries":[3,"l119-hip mp5sd-hip l129-hip l119-ads mp5sd-ads l129-ads"],
+  "modern-support":[3,"bullpup-hip shotgun-hip lmg-hip bullpup-ads shotgun-ads lmg-ads"],
+  "modern-optics":[3,"reflex tube trapezoid scope-black scope-tan eyecup peep notch winged"]
 }

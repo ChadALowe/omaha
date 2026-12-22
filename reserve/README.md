@@ -2,11 +2,12 @@
 
 This folder is source material for future game work. **Nothing here is loaded by the game.** Run `python -m http.server 8045 --bind 127.0.0.1` from the repository root and open [the art browser](http://127.0.0.1:8045/reserve/). Search by name, select a sheet and inspect the frames in the dropdown. The inspector displays actual PNG pixels and their source rectangles.
 
-There are 33 new sheets with 422 named regions, plus 15 earlier PNG originals with 67 regions. See [campaign assignments and missing artwork](CAMPAIGN.md) for the 18 campaign missions and The Belfry. The numbers include variants, reference art and animation poses. They are not counts of distinct in-game objects.
+There are 36 new sheets with 443 named regions, plus 15 earlier PNG originals with 67 regions. See [campaign assignments and missing artwork](CAMPAIGN.md) for the 18 campaign missions and The Belfry. The numbers include variants, reference art and animation poses. They are not counts of distinct in-game objects.
 
 | Start with | Content | Suggested use |
 |---|---|---|
 | [First-person views](sheets/fps-allies.png) | Carbine, M3 and Springfield | Hip and sight pairs |
+| [Modern weapons](MODERN.md) | Six weapons and nine optics | Hip and sight pairs, sight overlays |
 | [West](sheets/briefings-west.png) and [east](sheets/briefings-east.png) | Mission illustrations | Chapter cards and briefings |
 | [Winter](sheets/units-winter.png), [modern](sheets/units-modern.png), [airborne](sheets/units-airborne.png), [liberation](sheets/units-liberation.png), [support](sheets/units-support.png), [civilians](sheets/units-civilians.png) | People and poses | Actor strips |
 | [Street](sheets/props-street.png), [interiors](sheets/props-interiors.png), [city](sheets/props-city.png), [nature](sheets/props-nature.png) | Environmental details | Scene dressing |

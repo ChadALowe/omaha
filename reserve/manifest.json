@@ -345,6 +345,117 @@
         }
       }
     },
+    "modern-optics": {
+      "path": "sheets/modern-optics.png",
+      "width": 1254,
+      "height": 1254,
+      "cutout": true,
+      "sha256": "d2ef4d431fbfd9fa63c0eb2f81180c41dfcafcb30cd68b43d09fe322ac242dac",
+      "frames": {
+        "reflex": {
+          "rect": [0,0,418,418],
+          "ink": [16,62,379,336]
+        },
+        "tube": {
+          "rect": [418,0,418,418],
+          "ink": [466,9,349,385]
+        },
+        "trapezoid": {
+          "rect": [836,0,418,418],
+          "ink": [858,94,382,297]
+        },
+        "scope-black": {
+          "rect": [0,418,418,418],
+          "ink": [10,423,408,399]
+        },
+        "scope-tan": {
+          "rect": [418,418,418,418],
+          "ink": [461,456,339,366]
+        },
+        "eyecup": {
+          "rect": [836,418,418,418],
+          "ink": [853,456,383,357]
+        },
+        "peep": {
+          "rect": [0,836,418,418],
+          "ink": [43,887,310,350]
+        },
+        "notch": {
+          "rect": [418,836,418,418],
+          "ink": [438,949,351,287]
+        },
+        "winged": {
+          "rect": [836,836,418,418],
+          "ink": [852,887,382,350]
+        }
+      }
+    },
+    "modern-primaries": {
+      "path": "sheets/modern-primaries.png",
+      "width": 1536,
+      "height": 1024,
+      "cutout": true,
+      "sha256": "693dfbb5719d402ba48a2bf4f73e6115d441483f44c12f564295b05f1c1248a1",
+      "frames": {
+        "l119-hip": {
+          "rect": [0,0,507,512],
+          "ink": [6,77,497,423]
+        },
+        "mp5sd-hip": {
+          "rect": [507,0,486,512],
+          "ink": [508,98,474,402]
+        },
+        "l129-hip": {
+          "rect": [993,0,543,512],
+          "ink": [994,82,535,418]
+        },
+        "l119-ads": {
+          "rect": [0,512,512,512],
+          "ink": [6,608,497,407]
+        },
+        "mp5sd-ads": {
+          "rect": [512,512,512,512],
+          "ink": [524,624,488,391]
+        },
+        "l129-ads": {
+          "rect": [1024,512,512,512],
+          "ink": [1030,573,500,442]
+        }
+      }
+    },
+    "modern-support": {
+      "path": "sheets/modern-support.png",
+      "width": 1536,
+      "height": 1024,
+      "cutout": true,
+      "sha256": "caf79023574bc083da1721263f8b4d186b000411858dc03d74a2fd41e94b98de",
+      "frames": {
+        "bullpup-hip": {
+          "rect": [0,0,512,512],
+          "ink": [6,76,473,420]
+        },
+        "shotgun-hip": {
+          "rect": [512,0,512,512],
+          "ink": [530,86,471,410]
+        },
+        "lmg-hip": {
+          "rect": [1024,0,512,512],
+          "ink": [1036,52,495,444]
+        },
+        "bullpup-ads": {
+          "rect": [0,512,512,512],
+          "ink": [12,593,476,422]
+        },
+        "shotgun-ads": {
+          "rect": [512,512,512,512],
+          "ink": [538,604,458,411]
+        },
+        "lmg-ads": {
+          "rect": [1024,512,512,512],
+          "ink": [1045,596,486,420]
+        }
+      }
+    },
     "portraits": {
       "path": "sheets/portraits.png",
       "width": 1254,
